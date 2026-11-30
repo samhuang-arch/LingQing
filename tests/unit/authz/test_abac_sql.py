@@ -9,7 +9,7 @@ from apps.shared.authz.authz_query_builder import (
     evaluate_resource_action,
     evaluate_single_expression,
 )
-from apps.shared.db.models import (
+from apps.shared.infra.db.models import (
     AbacPolicy,
     AclGrant,
     ApiConnector,
@@ -24,7 +24,7 @@ from apps.shared.db.models import (
     Tenant,
     User,
 )
-from apps.shared.domain.types import (
+from apps.shared.common.domain.types import (
     RESOURCE_TYPE_AGENT,
     RESOURCE_TYPE_API_CONNECTOR,
     RESOURCE_TYPE_DATA_SOURCE,

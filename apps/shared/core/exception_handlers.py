@@ -3,7 +3,7 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from apps.shared.core.exceptions import (
+from apps.shared.common.exceptions import (
     AuthenticationError,
     AuthorizationError,
     DomainException,
@@ -20,7 +20,7 @@ from apps.shared.core.request_context import (
     format_request_context,
     get_or_create_request_id,
 )
-from apps.shared.utils.logger import get_logger
+from apps.shared.infra.logging import get_logger
 
 logger = get_logger(__name__)
 

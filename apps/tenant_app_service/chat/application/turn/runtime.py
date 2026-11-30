@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.shared.core.exceptions import AuthorizationError
+from apps.shared.common.exceptions import AuthorizationError
 from apps.shared.schemas.user import UserDTO
 from apps.tenant_app_service.agents.context import create_thread_id
 from apps.tenant_app_service.chat.application.threads.thread_service import ThreadService
@@ -29,8 +29,8 @@ class ChatTurnRuntimeMixin:
 
     async def _get_agent_graph(self, agent_id: int, current_user: UserDTO | None):
         """Load a system or custom agent graph plus its runtime capability profile."""
-        from apps.shared.domain.actor import ActorContext
-        from apps.shared.domain.types import ABAC_ACTION_READ
+        from apps.shared.common.domain.actor import ActorContext
+        from apps.shared.common.domain.types import ABAC_ACTION_READ
         from apps.tenant_app_service.agent_catalog.domain import SYSTEM_AGENT_ONE_ID
         from apps.tenant_app_service.agent_catalog.services import AgentCatalogService
         from apps.tenant_app_service.agents.system_agent_config import load_yaml_agent_config
@@ -60,14 +60,10 @@ class ChatTurnRuntimeMixin:
         actor = ActorContext(tenant_id=current_user.tenant_id, user_id=current_user.id, user_role=current_user.role)
         domain = await catalog.require_agent_access(agent_id=agent_id, actor=actor, action=ABAC_ACTION_READ)
 
-        from apps.tenant_app_service.agents.custom_agent_loaded_config import (
-            build_custom_agent_loaded_config,
-            runtime_defaults_from_system_agent,
-        )
+        from apps.tenant_app_service.agents.custom_agent_loaded_config import build_custom_agent_loaded_config
         from apps.tenant_app_service.agents.system_agent_config import get_config_loader
 
         loader = get_config_loader()
-        yaml_one = loader.get_system_agent_config(SYSTEM_AGENT_ONE_ID, materialize=False) or {}
         assignable_skills = resolve_assignable_skills(
             tenant_id=current_user.tenant_id, user_id=current_user.id
         )
@@ -79,7 +75,6 @@ class ChatTurnRuntimeMixin:
             domain=domain,
             derived_tool_names=derived_tool_names,
             loader=loader,
-            runtime_defaults=runtime_defaults_from_system_agent(yaml_one),
         )
 
         revision = domain.updated_at.isoformat() if domain.updated_at else "0"

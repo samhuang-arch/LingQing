@@ -5,16 +5,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from apps.shared.core.exceptions import ValidationError
-from apps.shared.domain.value_objects import DataSourceType
+from apps.shared.common.domain.value_objects import DataSourceType
+from apps.shared.common.exceptions import ValidationError
 from apps.shared.external_systems.credentials.domain import (
     AUTH_TYPE_OAUTH2,
     USER_INTEGRATION_AUTH_PAT,
     UserCredentialAuthTypeStr,
 )
 from apps.shared.external_systems.domain.types import CREDENTIAL_MODE_USER
+from apps.shared.infra.crypto.field_cipher import FieldCipher
 from apps.shared.infra.oauth import TOKEN_AUTH_METHOD_CLIENT_SECRET_POST
-from apps.shared.utils.field_cipher import FieldCipher
 
 USER_CREDENTIAL_AUTH_TYPE_KEY = "user_credential_auth_type"
 USER_OAUTH_CONFIG_KEY = "user_oauth"
@@ -169,11 +169,11 @@ def merge_user_oauth_into_config(
     cipher: FieldCipher | None = None,
 ) -> dict[str, Any]:
     """Merge PATCH config while preserving stored secrets when omitted (plaintext in/out)."""
+    from apps.shared.common.secrets.engines import merge_config
     from apps.shared.external_systems.data_source.config_secrets_policy import (
         DATA_SOURCE_CONFIG_POLICY,
         decrypt_data_source_config_from_storage,
     )
-    from apps.shared.utils.secret_engines import merge_config
 
     cipher = cipher or FieldCipher()
     base = decrypt_data_source_config_from_storage(existing, cipher=cipher) if existing else {}

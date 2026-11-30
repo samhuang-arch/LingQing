@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.shared.authz.acl import AclCheckInput, AclDecision, evaluate_acl_action
 from apps.shared.authz.ta_permissions import TenantAppPermissions
 from apps.shared.authz.ta_rbac import role_has_permission
-from apps.shared.core.exceptions import AuthorizationError, ResourceNotFoundError
-from apps.shared.db.models import Artifact
+from apps.shared.common.exceptions import AuthorizationError, ResourceNotFoundError
+from apps.shared.infra.db.models import Artifact
 
 
 async def _require_artifact_access(

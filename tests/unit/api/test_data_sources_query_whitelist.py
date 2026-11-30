@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from apps.shared.core.auth import get_current_user
 from apps.shared.core.exception_handlers import register_exception_handlers
-from apps.shared.db.session import get_db
+from apps.shared.infra.db.session import get_db
 from apps.shared.schemas.user import UserDTO
 from apps.tenant_app_service.routers import data_sources
 
@@ -50,7 +50,7 @@ def test_query_data_source_returns_403_for_unregistered_table(app, monkeypatch):
 
     class _FakeService:
         async def query_data_for_actor(self, **kwargs):
-            from apps.shared.core.exceptions import AuthorizationError
+            from apps.shared.common.exceptions import AuthorizationError
 
             raise AuthorizationError("Query references unregistered asset 'secret_table'.")
 

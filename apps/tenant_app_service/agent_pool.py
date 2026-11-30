@@ -20,7 +20,7 @@ from typing import Any
 
 from langgraph.graph.state import CompiledStateGraph
 
-from apps.shared.utils.logger import get_logger
+from apps.shared.infra.logging import get_logger
 from apps.tenant_app_service.agents import AgentBase
 from apps.tenant_app_service.agents.domain import AgentLoadedConfig
 
@@ -57,8 +57,6 @@ class AgentPool:
         agent_id = int(config["agent_id"])
 
         overrides = dict(config_overrides or {})
-        if "max_loop_iterations" not in overrides:
-            overrides["max_loop_iterations"] = 50
 
         agent_key = f"agent_{agent_id}"
         if cache_revision:

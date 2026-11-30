@@ -6,8 +6,8 @@ import pytest
 
 from apps.shared.external_systems.api_connector.domain import RatePolicyDomain
 from apps.shared.external_systems.api_connector.service import ApiConnectorService
-from apps.shared.db.models import AclGrant, ResourceAcl, Tenant, User
-from apps.shared.domain.actor import ActorContext
+from apps.shared.infra.db.models import AclGrant, ResourceAcl, Tenant, User
+from apps.shared.common.domain.actor import ActorContext
 
 
 @pytest.mark.asyncio

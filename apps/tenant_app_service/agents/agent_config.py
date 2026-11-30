@@ -4,7 +4,7 @@ from typing import Any, Dict, List
 
 from langchain_core.tools import BaseTool
 
-from apps.shared.utils.logger import get_logger
+from apps.shared.infra.logging import get_logger
 from apps.tenant_app_service.agents.domain import (
     AgentLoadedConfig,
     AgentRuntimeContext,
@@ -14,6 +14,8 @@ from apps.tenant_app_service.agents.domain import (
 from apps.tenant_app_service.agents.skills.tool_resolver import resolve_effective_skill_tools
 
 logger = get_logger(__name__)
+
+DEFAULT_MAX_LOOP_ITERATIONS = 50
 
 
 class AgentConfig:
@@ -98,7 +100,7 @@ class AgentConfig:
     @property
     def max_loop_iterations(self) -> int:
         """Get max loop iterations."""
-        return self.get_config().get("max_loop_iterations", 50)
+        return self.get_config().get("max_loop_iterations", DEFAULT_MAX_LOOP_ITERATIONS)
 
     # === System Prompt (Runtime Skill-Aware) ===
 

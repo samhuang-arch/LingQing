@@ -5,13 +5,13 @@ from datetime import UTC, datetime
 from sqlalchemy import case, delete, func, literal_column, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.shared.db.base_repository import BaseRepository
-from apps.shared.db.models import Document, ResourceIndex
+from apps.shared.common.domain.types import RESOURCE_TYPE_API_CONNECTOR, RESOURCE_TYPE_ASSET, RESOURCE_TYPE_DOCUMENT
 from apps.shared.document.types import DEFAULT_DOCUMENT_PARSER
-from apps.shared.domain.types import RESOURCE_TYPE_API_CONNECTOR, RESOURCE_TYPE_ASSET, RESOURCE_TYPE_DOCUMENT
+from apps.shared.infra.db.base_repository import BaseRepository
+from apps.shared.infra.db.models import Document, ResourceIndex
+from apps.shared.infra.logging import get_logger
 from apps.shared.search.domain import VectorStatus
 from apps.shared.search.publish.text import unified_tokenize
-from apps.shared.utils.logger import get_logger
 
 logger = get_logger(__name__)
 

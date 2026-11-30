@@ -12,7 +12,7 @@
 - **Composition over Inheritance:** Prefer factory functions, strategies, explicit parameters over deep hierarchies.
 - **Tenant isolation:** Always scope repository/service operations by tenant.
 - **Imports:** Absolute `apps.*` only across applications; no relative imports across `apps/`.
-- **Logging:** Use `apps.shared.utils.logger.get_logger`; no `print`.
+- **Logging:** Use `apps.shared.infra.logging.get_logger`; no `print`.
 - **Time:** Use timezone-aware UTC (`datetime.now(timezone.utc)`).
 - **Execution:** Use `uv run <command>` for Python commands.
 - **Docs:** Do NOT create new docs unless explicitly asked.
@@ -108,7 +108,7 @@ Session lifecycle is owned by the **Application** entry point — not by reposit
 
 ### Exception handling
 
-- Domain exceptions (`apps.shared.core.exceptions`) represent business rule violations.
+- Domain exceptions (`apps.shared.common.exceptions`) represent business rule violations.
 - Use exception chaining (`raise X(...) from e`). Never log stack traces manually; global handler logs with `exc_info=True`.
 - Exceptions handled in `apps.shared.core.exception_handlers`; routers should not catch/log again.
 - Only catch errors for request parsing or explicit HTTP protocol mapping.
@@ -129,7 +129,7 @@ Session lifecycle is owned by the **Application** entry point — not by reposit
 | Connector `auth_config` | `api_connector/auth_config_secrets_policy.py` |
 | BYOT `secrets_enc` | `credentials/user_secrets_policy.py` |
 
-Engines: `apps/shared/utils/secret_engines.py` (`encrypt_config`, `decrypt_config`, `merge_config`, `redact_for_get`, `strip_template`). Shared leaf names: `integration_secret_keys.py`. BYOT template strip (avoid import cycles): `byot_template_strip.py`. PATCH omitting secrets → `merge_config` then `prepare_*` on save; user overlay → strip template then merge binding secrets.
+Engines: `apps/shared/common/secrets/engines.py` (`encrypt_config`, `decrypt_config`, `merge_config`, `redact_for_get`, `strip_template`). Shared leaf names: `apps/shared/common/secrets/integration_secret_keys.py`. BYOT template strip (avoid import cycles): `apps/shared/common/secrets/byot_template_strip.py`. PATCH omitting secrets → `merge_config` then `prepare_*` on save; user overlay → strip template then merge binding secrets.
 
 **Backend Module Structure (per service module):**
 

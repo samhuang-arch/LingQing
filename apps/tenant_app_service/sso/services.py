@@ -5,13 +5,13 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.config import get_settings
-from apps.shared.core.exceptions import (
+from apps.shared.common.exceptions import (
     DuplicateResourceError,
     ResourceNotFoundError,
     ValidationError,
 )
-from apps.shared.db.models import AuthProvider, Tenant
 from apps.shared.external_identity.identity_source_repository import IdentitySourceRepository
+from apps.shared.infra.db.models import AuthProvider, Tenant
 from apps.tenant_app_service.identity.repository import IdentityRepository
 from apps.tenant_app_service.sso.domain import (
     LOGIN_METHOD_NATIVE,

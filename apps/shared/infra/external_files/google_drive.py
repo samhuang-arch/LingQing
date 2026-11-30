@@ -11,15 +11,16 @@ from typing import Any
 import httpx
 
 from apps.config import AppConfig
-from apps.shared.core.exceptions import AuthenticationError, ValidationError
+from apps.shared.common.exceptions import AuthenticationError, ValidationError
 from apps.shared.infra.external_files.port import ExternalFileEntry
+from apps.shared.infra.logging import get_logger
 from apps.shared.infra.oauth import (
     OAuth2TokenClient,
     OAuthTokenClientConfig,
     OAuthTokenSet,
     build_authorize_url,
 )
-from apps.shared.utils.logger import get_logger
+from apps.shared.infra.oauth.authorize_extras import GOOGLE_OAUTH_OFFLINE_AUTHORIZE_PARAMS
 
 logger = get_logger(__name__)
 
@@ -315,10 +316,7 @@ class GoogleDriveClient:
             state=state,
             code_challenge=code_challenge,
             scopes=[GOOGLE_DRIVE_SCOPE],
-            extra_params={
-                "access_type": "offline",
-                "prompt": "consent",
-            },
+            extra_params=GOOGLE_OAUTH_OFFLINE_AUTHORIZE_PARAMS,
         )
 
     @staticmethod

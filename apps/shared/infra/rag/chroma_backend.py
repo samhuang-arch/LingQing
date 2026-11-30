@@ -18,7 +18,7 @@ from chromadb.api.models.Collection import Collection
 from langchain_core.embeddings import Embeddings
 
 from apps.config import EnvConfig
-from apps.shared.core.exceptions import ValidationError
+from apps.shared.common.exceptions import ValidationError
 from apps.shared.infra.rag.backend import MetadataFilter, VectorGetResult, VectorRecord, VectorStoreBackend
 from apps.shared.infra.rag.chroma_embedding import LangChainEmbeddingFunction
 
@@ -65,7 +65,7 @@ class HttpChromaBackend(VectorStoreBackend):
         self.tenant_id = tenant_id
         self.embeddings = embeddings
         self.collection_name = f"{EnvConfig.CHROMA_COLLECTION_PREFIX}{tenant_id}"
-        from apps.shared.utils.logger import get_logger
+        from apps.shared.infra.logging import get_logger
 
         self._logger = get_logger(__name__)
         self._logger.info(

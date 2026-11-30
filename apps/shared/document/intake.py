@@ -11,19 +11,19 @@ from typing import Literal
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.shared.core.exceptions import DuplicateResourceError
+from apps.shared.common.domain.types import RESOURCE_TYPE_DOCUMENT
+from apps.shared.common.exceptions import DuplicateResourceError
 from apps.shared.document.adapters import db_document_to_domain
 from apps.shared.document.domain import DocumentDomain
 from apps.shared.document.manifest import document_original_relative_key, normalize_document_filename
 from apps.shared.document.parsers.registry import get_parser_registry
 from apps.shared.document.repository import DBDocumentRepository
 from apps.shared.document.types import DocumentStatus, IntakeSource
-from apps.shared.domain.types import RESOURCE_TYPE_DOCUMENT
+from apps.shared.infra.logging import get_logger
 from apps.shared.infra.storage import FileStorage
 from apps.shared.infra.storage.paths import normalize_storage_key
 from apps.shared.search.repository import ResourceIndexRepository
 from apps.shared.search.schemas import ResourceIndexCreateDTO
-from apps.shared.utils.logger import get_logger
 
 logger = get_logger(__name__)
 

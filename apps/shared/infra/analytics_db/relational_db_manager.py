@@ -24,7 +24,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from apps.config import EnvConfig
-from apps.shared.domain.value_objects import AssetType, DatabaseConnectionVO, DataType
+from apps.shared.common.domain.value_objects import AssetType, DatabaseConnectionVO, DataType
+from apps.shared.common.sql_utils import validate_sql_identifier
 from apps.shared.external_systems.data_source.domain import AssetMetadataDomain
 from apps.shared.external_systems.data_source.schemas import DiscoveredAsset, DiscoveredColumn
 from apps.shared.infra.analytics_db.base_manager import AnalyticsDBManager
@@ -33,8 +34,7 @@ from apps.shared.infra.analytics_db.errors import (
     QueryExecutionError,
     TableNotFoundError,
 )
-from apps.shared.utils.logger import get_logger
-from apps.shared.utils.sql_utils import validate_sql_identifier
+from apps.shared.infra.logging import get_logger
 
 
 class RelationalDBManager(AnalyticsDBManager):

@@ -4,16 +4,22 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.shared.authz.ta_permissions import TenantAppPermissions as Permissions
+from apps.shared.common.domain.actor import ActorContext
+from apps.shared.common.exceptions import ResourceNotFoundError
 from apps.shared.core.auth import require_permission
-from apps.shared.db.session import get_db
-from apps.shared.domain.actor import ActorContext
-from apps.shared.external_systems.api_connector.schemas import ApiConnectorResponse
+from apps.shared.external_systems.api_connector.schemas import InstallPackAuthInput
+from apps.shared.external_systems.api_connector.service import ApiConnectorService
+from apps.shared.external_systems.packs.loader import ApiConnectorPackCatalog
 from apps.shared.external_systems.packs.schemas import (
     ApiConnectorPackListResponse,
-    InstallApiConnectorPackRequest,
+    ApiConnectorPackSummary,
 )
-from apps.shared.external_systems.packs.service import ApiConnectorPackService
+from apps.shared.infra.db.session import get_db
 from apps.shared.schemas.user import UserDTO
+from apps.tenant_app_service.routers.integration_pack_schemas import (
+    InstallApiConnectorPackRequest,
+    InstallApiConnectorPackResponse,
+)
 
 router = APIRouter(prefix="/integration-packs", tags=["integration-packs"])
 
@@ -27,13 +33,28 @@ async def list_api_connector_packs(
     db: AsyncSession = Depends(get_db),
     current_user: UserDTO = Depends(require_permission(Permissions.API_CONNECTORS_READ)),
 ):
-    service = ApiConnectorPackService(current_user.tenant_id, db)
-    return ApiConnectorPackListResponse(items=service.list_packs())
+    del db, current_user
+    catalog = ApiConnectorPackCatalog()
+    return ApiConnectorPackListResponse(
+        items=[
+            ApiConnectorPackSummary(
+                pack_id=manifest.pack_id,
+                version=manifest.version,
+                name=manifest.connector.name,
+                description=manifest.connector.description,
+                auth_type=manifest.connector.auth_type,
+                credential_mode=manifest.connector.credential_mode,
+                base_url_overridable=manifest.connector.base_url_overridable,
+                icon_key=manifest.icon_key,
+            )
+            for manifest in catalog.list()
+        ]
+    )
 
 
 @router.post(
     "/install",
-    response_model=ApiConnectorResponse,
+    response_model=InstallApiConnectorPackResponse,
     status_code=status.HTTP_201_CREATED,
 )
 async def install_api_connector_pack(
@@ -41,5 +62,25 @@ async def install_api_connector_pack(
     db: AsyncSession = Depends(get_db),
     current_user: UserDTO = Depends(require_permission(Permissions.API_CONNECTORS_CREATE)),
 ):
-    service = ApiConnectorPackService(current_user.tenant_id, db)
-    return await service.install(actor=_actor(current_user), request=body)
+    catalog = ApiConnectorPackCatalog()
+    try:
+        manifest = catalog.get(body.pack_id)
+    except ResourceNotFoundError as exc:
+        raise ResourceNotFoundError(str(exc)) from exc
+    service = ApiConnectorService(tenant_id=current_user.tenant_id, db_session=db)
+    connector, summary = await service.install_integration_pack_for_actor(
+        actor=_actor(current_user),
+        manifest=manifest,
+        install_auth=InstallPackAuthInput(
+            client_id=body.client_id,
+            client_secret=body.client_secret,
+            redirect_uri=body.redirect_uri,
+            api_key=body.api_key,
+            token=body.token,
+            username=body.username,
+            password=body.password,
+            base_url=body.base_url,
+            connector_name=body.connector_name,
+        ),
+    )
+    return InstallApiConnectorPackResponse(connector=connector, sync_summary=summary)

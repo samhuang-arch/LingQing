@@ -1,7 +1,7 @@
 """Sandboxed bash execution tool.
 
 This module provides the run_bash_script tool for agent execution.
-Sandbox communication is delegated to SandboxClient in shared/sandbox/client.py.
+Sandbox communication is delegated to SandboxClient in shared/infra/sandbox/client.py.
 """
 
 from __future__ import annotations
@@ -13,11 +13,11 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field, field_validator
 
-from apps.shared.core.exceptions import ResourceNotFoundError, ValidationError
-from apps.shared.db.session import app_db_session
-from apps.shared.domain.actor import ActorContext
-from apps.shared.live_app.service import LiveAppService
-from apps.shared.sandbox.client import (
+from apps.shared.common.domain.actor import ActorContext
+from apps.shared.common.exceptions import ResourceNotFoundError, ValidationError
+from apps.shared.infra.db.session import app_db_session
+from apps.shared.infra.logging import get_logger
+from apps.shared.infra.sandbox.client import (
     SandboxClient,
     SandboxError,
     SandboxExecutionContext,
@@ -25,7 +25,7 @@ from apps.shared.sandbox.client import (
     SandboxValidationError,
     _build_non_zero_exit_message,
 )
-from apps.shared.utils.logger import get_logger
+from apps.shared.live_app.service import LiveAppService
 from apps.tenant_app_service.agents.context import extract_runtime_context
 from apps.tenant_app_service.agents.tools.tool_result import ToolError, ToolResult, ToolResultStatus
 
@@ -310,9 +310,8 @@ async def run_bash_script(
     DO NOT run any skill script without calling `load_skill(skill_name=...)` first.
     Running skill scripts without loading the skill bypasses the skill lifecycle and is not allowed.
 
-    Important: For live app operations, always prefer the dedicated skill tools (read_app_file,
-    write_app_file, list_app_files, grep_app_files, etc.). Only fall back to this tool when no
-    dedicated tool covers the task.
+    Prefer registered file/list/grep/read/write tools over shell for structured file work when the
+    agent has them enabled; use this tool for scripts, packages, git, and other shell workflows.
 
     Context-aware execution:
     - When with_context contains app_context: {app_id, environment}, validates app exists,

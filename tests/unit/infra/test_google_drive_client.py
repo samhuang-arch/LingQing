@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from apps.shared.core.exceptions import AuthenticationError, ValidationError
+from apps.shared.common.exceptions import AuthenticationError, ValidationError
 from apps.shared.infra.external_files.google_drive import (
     GOOGLE_MIME_DOCUMENT,
     GOOGLE_MIME_SHORTCUT,
@@ -341,3 +341,5 @@ async def test_build_authorize_url_contains_pkce_params():
     assert "client_id=cid" in url
     assert "state=state-1" in url
     assert "code_challenge=challenge" in url
+    assert "access_type=offline" in url
+    assert "prompt=consent" in url

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.shared.common.domain.types import RESOURCE_TYPE_DOCUMENT
 from apps.shared.document.adapters import db_document_to_domain
 from apps.shared.document.domain import DocumentDomain
 from apps.shared.document.manifest import (
@@ -33,12 +34,11 @@ from apps.shared.document.types import (
     PollPendingResult,
     ProcessPendingResult,
 )
-from apps.shared.domain.types import RESOURCE_TYPE_DOCUMENT
+from apps.shared.infra.logging import get_logger
 from apps.shared.infra.storage import FileStorage
 from apps.shared.infra.storage.paths import resolve_storage_ref
 from apps.shared.search.repository import ResourceIndexRepository
 from apps.shared.search.schemas import ResourceIndexCreateDTO
-from apps.shared.utils.logger import get_logger
 
 logger = get_logger(__name__)
 

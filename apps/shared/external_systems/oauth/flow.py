@@ -7,10 +7,10 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from apps.config import get_settings
-from apps.shared.core.exceptions import ResourceNotFoundError, ValidationError
-from apps.shared.domain.actor import ActorContext
-from apps.shared.domain.types import RESOURCE_TYPE_API_CONNECTOR, RESOURCE_TYPE_DATA_SOURCE
-from apps.shared.domain.value_objects import DataSourceType
+from apps.shared.common.domain.actor import ActorContext
+from apps.shared.common.domain.types import RESOURCE_TYPE_API_CONNECTOR, RESOURCE_TYPE_DATA_SOURCE
+from apps.shared.common.domain.value_objects import DataSourceType
+from apps.shared.common.exceptions import ResourceNotFoundError, ValidationError
 from apps.shared.external_systems.api_connector.domain import OAuth2AuthConfig
 from apps.shared.external_systems.api_connector.repository import ApiConnectorRepository
 from apps.shared.external_systems.credentials.domain import AUTH_TYPE_OAUTH2
@@ -24,13 +24,13 @@ from apps.shared.external_systems.data_source.user_oauth import (
 )
 from apps.shared.external_systems.domain.types import CREDENTIAL_MODE_USER
 from apps.shared.external_systems.oauth.state import OAuthStateCodec
+from apps.shared.infra.crypto.field_cipher import FieldCipher
 from apps.shared.infra.oauth import (
     TOKEN_AUTH_METHOD_CLIENT_SECRET_POST,
     OAuth2TokenClient,
     OAuthTokenSet,
     build_authorize_url,
 )
-from apps.shared.utils.field_cipher import FieldCipher
 
 # Canonical shared browser callback on the API (registered once per IdP OAuth app).
 INTEGRATION_OAUTH_CALLBACK_PATH = "/integrations/oauth/callback"
@@ -195,6 +195,12 @@ class ApiConnectorOAuthTarget:
 
     @staticmethod
     def spec_from_connector_config(config: OAuth2AuthConfig) -> OAuthAuthorizationSpec:
+        from apps.shared.infra.oauth.authorize_extras import resolve_extra_authorize_params
+
+        extra = resolve_extra_authorize_params(
+            config.authorize_url,
+            config.extra_authorize_params or None,
+        )
         return OAuthAuthorizationSpec(
             authorize_url=config.authorize_url,
             token_url=config.token_url,
@@ -206,6 +212,7 @@ class ApiConnectorOAuthTarget:
             or (f"{get_settings().TENANT_APP_API_ORIGIN.rstrip('/')}{INTEGRATION_OAUTH_CALLBACK_PATH}"),
             token_auth_method=config.token_auth_method,
             token_response_path=config.token_response_path,
+            extra_authorize_params=extra,
         )
 
     async def save_tokens(

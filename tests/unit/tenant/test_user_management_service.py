@@ -5,8 +5,8 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from apps.shared.core.exceptions import ValidationError
-from apps.shared.db.models import Tenant, TenantMembership, User
+from apps.shared.common.exceptions import ValidationError
+from apps.shared.infra.db.models import Tenant, TenantMembership, User
 from apps.tenant_app_service.auth.domain import MembershipStatus, UserRole
 from apps.tenant_app_service.tenant.user_management_service import TenantUserManagementService
 

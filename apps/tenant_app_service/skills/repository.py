@@ -16,13 +16,13 @@ from typing import Any
 
 import yaml
 
-from apps.shared.core.exceptions import ResourceNotFoundError
-from apps.shared.sandbox.paths import (
+from apps.shared.common.data_paths import (
     get_personal_skills_dir,
     get_tenant_skills_dir,
 )
-from apps.shared.utils.field_cipher import FieldCipher
-from apps.shared.utils.logger import get_logger
+from apps.shared.common.exceptions import ResourceNotFoundError
+from apps.shared.infra.crypto.field_cipher import FieldCipher
+from apps.shared.infra.logging import get_logger
 from apps.tenant_app_service.agents.domain import (
     RETENTION_LONG_LIVED,
     RETENTION_TRANSIENT,
@@ -123,7 +123,7 @@ class SkillConfigStore:
         config = self.read_config(skill_dir, skill_name)
         if config is None:
             return {}
-        from apps.shared.utils.secret_wire import mask_secret_for_display
+        from apps.shared.common.secrets.secret_wire import mask_secret_for_display
 
         return {key: mask_secret_for_display(value) for key, value in config.env_vars.items()}
 

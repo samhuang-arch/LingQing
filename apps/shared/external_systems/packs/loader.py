@@ -6,13 +6,14 @@ from pathlib import Path
 
 import yaml
 
-from apps.shared.core.exceptions import ResourceNotFoundError, ValidationError
+from apps.shared.common.exceptions import ResourceNotFoundError, ValidationError
 from apps.shared.external_systems.packs.schemas import ApiConnectorPackManifest
 
 DEFAULT_PACK_DIRECTORY = Path(__file__).resolve().parents[4] / "config" / "integration-packs" / "api_connector"
 
 
 class ApiConnectorPackCatalog:
+    """Filesystem catalog; structurally implements ``IntegrationPackCatalog[ApiConnectorPackManifest]``."""
     def __init__(self, pack_directory: Path | None = None) -> None:
         self._directory = pack_directory or DEFAULT_PACK_DIRECTORY
 

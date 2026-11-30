@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.shared.core.exceptions import ResourceNotFoundError, ValidationError
+from apps.shared.common.exceptions import ResourceNotFoundError, ValidationError
 from apps.shared.external_identity.domain import (
     STATUS_ACTIVE,
     STATUS_PENDING,
@@ -24,7 +24,7 @@ from apps.shared.external_identity.domain import (
     decide_bind,
 )
 from apps.shared.external_identity.repository import ExternalIdentityRepository
-from apps.shared.utils.logger import get_logger
+from apps.shared.infra.logging import get_logger
 
 logger = get_logger(__name__)
 

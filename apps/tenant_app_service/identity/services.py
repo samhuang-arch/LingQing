@@ -5,15 +5,15 @@ from __future__ import annotations
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.shared.core.exceptions import (
+from apps.shared.common.exceptions import (
     DuplicateResourceError,
     ResourceNotFoundError,
     ValidationError,
 )
-from apps.shared.db.models import AgentIngressEndpoint, AuthProvider
 from apps.shared.external_identity import STATUS_PENDING, IdentityBindingService
 from apps.shared.external_identity.identity_source_repository import IdentitySourceRepository
 from apps.shared.external_identity.repository import ExternalIdentityRepository
+from apps.shared.infra.db.models import AgentIngressEndpoint, AuthProvider
 from apps.tenant_app_service.auth.repository import UserRepository
 from apps.tenant_app_service.identity.domain import can_enable_force_sso, validate_policy
 from apps.tenant_app_service.identity.dtos import (

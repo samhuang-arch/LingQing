@@ -19,8 +19,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from apps.shared.core.exceptions import ThreadBusyError
-from apps.shared.db.models import ChatMessage, ChatThread, ThreadMainMessage
+from apps.shared.common.exceptions import ThreadBusyError
+from apps.shared.infra.db.models import ChatMessage, ChatThread, ThreadMainMessage
 from apps.shared.schemas.user import UserDTO
 from apps.tenant_app_service.agent_ingress.slack.messages import SlackMessageKey, slack_user_message
 from apps.tenant_app_service.agent_ingress.slack.repository import SlackRepository
@@ -144,7 +144,7 @@ async def test_post_chat_accepts_second_message_while_awaiting_hitl(
     committed_chat_setup: dict,
     monkeypatch,
 ):
-    from apps.shared.db.models import HitlApproval
+    from apps.shared.infra.db.models import HitlApproval
     from apps.tenant_app_service.chat.infrastructure.persistence.agent_run_repository import AgentRunRepository
 
     patch_fast_agent_graph(monkeypatch)
@@ -226,7 +226,7 @@ async def test_guard_allows_thread_after_ai_response(committed_chat_setup: dict)
             tenant_id=tenant_id,
             user_id=committed_chat_setup["owner_id"],
         )
-        from apps.shared.db.models import AgentRunMessage
+        from apps.shared.infra.db.models import AgentRunMessage
         from apps.tenant_app_service.chat.domain import AgentRunStatus
         from apps.tenant_app_service.chat.infrastructure.persistence.agent_run_repository import AgentRunRepository
 

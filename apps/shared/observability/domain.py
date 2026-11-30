@@ -13,8 +13,8 @@ from uuid import uuid4
 
 from langchain_core.runnables import RunnableConfig
 
-from apps.shared.domain.base_domain_model import BaseDomainModel
-from apps.shared.utils.logger import get_logger
+from apps.shared.common.domain.base_domain_model import BaseDomainModel
+from apps.shared.infra.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -360,7 +360,10 @@ class AgentSessionMetrics(BaseDomainModel):
         has_session_end = any(e.event_type == EventType.SESSION_END for e in events)
         has_errors = error_count > 0
         if has_session_end:
-            status = "error" if has_errors else "completed"
+            if has_errors:
+                status = "completed_with_tool_errors"
+            else:
+                status = "completed"
         else:
             status = "active"
 

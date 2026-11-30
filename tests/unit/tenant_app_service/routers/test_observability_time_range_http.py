@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from apps.shared.core.auth import get_current_user
-from apps.shared.db.session import get_db
+from apps.shared.infra.db.session import get_db
 from apps.shared.schemas.user import UserDTO
 from apps.tenant_app_service.routers.deps.time_range import MAX_USAGE_WINDOW_DAYS
 from apps.tenant_app_service.server import app
@@ -96,7 +96,7 @@ def test_token_summary_accepts_last_30_days_explicit_bounds(client: TestClient, 
 
 def test_this_year_explicit_bounds_exceed_usage_cap():
     """Documents why usage UI omits the ``this_year`` preset."""
-    from apps.shared.core.exceptions import ValidationError
+    from apps.shared.common.exceptions import ValidationError
     from apps.tenant_app_service.routers.deps.time_range import resolve_usage_time_range
 
     end = datetime(2026, 11, 19, tzinfo=UTC)

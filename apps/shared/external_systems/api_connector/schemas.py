@@ -116,6 +116,7 @@ class OAuth2AuthConfigSchema(BaseModel):
     redirect_uri: str | None = None
     token_auth_method: TokenAuthMethod = TOKEN_AUTH_METHOD_CLIENT_SECRET_POST
     token_response_path: str | None = Field(default=None, max_length=255)
+    extra_authorize_params: dict[str, str] = Field(default_factory=dict)
 
 
 # Discriminated union for API validation
@@ -204,6 +205,9 @@ class ApiConnectorResponse(MaskedFieldsMixin):
     rate_policy: ApiRatePolicySchema
     execution_rules: ApiExecutionRulesSchema = Field(default_factory=ApiExecutionRulesSchema)
     pack_ref: str | None = None
+    installed_pack_version: str | None = None
+    pack_catalog_version: str | None = None
+    pack_update_available: bool = False
     agent_instructions: str | None = None
     schema_source_type: SchemaSourceType
     schema_source_url: str | None
@@ -237,6 +241,31 @@ class SyncSchemaSummaryDTO(BaseModel):
     updated: int
     staled: int
     unchanged: int
+
+
+class InstallPackAuthInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    client_id: str | None = None
+    client_secret: str | None = None
+    redirect_uri: str | None = None
+    api_key: str | None = None
+    token: str | None = None
+    username: str | None = None
+    password: str | None = None
+    base_url: str | None = None
+    connector_name: str | None = None
+
+
+class PackSyncSummaryDTO(BaseModel):
+    added: int
+    updated: int
+    staled: int
+    unchanged: int
+    installed_pack_version: str
+    catalog_version: str
+    scopes_changed: bool = False
+    scopes_expanded: bool = False
 
 
 class SyncSchemaResponse(BaseModel):

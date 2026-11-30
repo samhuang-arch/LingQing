@@ -4,7 +4,7 @@ Provides unified interface for creating DB managers across different data source
 using a registry pattern for easy extensibility.
 """
 
-from apps.shared.domain.value_objects import DatabaseConnectionVO, DataSourceType
+from apps.shared.common.domain.value_objects import DatabaseConnectionVO, DataSourceType
 from apps.shared.external_systems.data_source.domain import DataSourceDomain
 from apps.shared.infra.analytics_db.base_manager import AnalyticsDBManager
 from apps.shared.infra.analytics_db.databricks_manager import DatabricksManager
@@ -12,7 +12,7 @@ from apps.shared.infra.analytics_db.errors import InvalidConfigurationError
 from apps.shared.infra.analytics_db.postgres_manager import PostgresManager
 from apps.shared.infra.analytics_db.relational_db_manager import RelationalDBManager
 from apps.shared.infra.analytics_db.sqlite_manager import SQLiteManager
-from apps.shared.utils.logger import get_logger
+from apps.shared.infra.logging import get_logger
 
 logger = get_logger(__name__)
 

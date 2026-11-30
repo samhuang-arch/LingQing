@@ -1,6 +1,6 @@
 {
   "version": "v1",
-  "generated_at": "2026-11-26T05:36:31.689779+00:00",
+  "generated_at": "2026-11-29T09:35:55.328361+00:00",
   "components": {
     "schemas": {
       "AclShareCandidateResponse": {
@@ -221,6 +221,20 @@
               }
             ],
             "title": "Model Profile Id"
+          },
+          "max_loop_iterations": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Loop Iterations",
+            "description": "Max LLM↔tool loop iterations before the run stops; omit for platform default (50)."
           }
         },
         "type": "object",
@@ -730,13 +744,45 @@
               }
             ],
             "title": "Description"
+          },
+          "auth_type": {
+            "type": "string",
+            "enum": [
+              "none",
+              "api_key",
+              "bearer",
+              "basic",
+              "custom",
+              "oauth2"
+            ],
+            "title": "Auth Type"
+          },
+          "credential_mode": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "user"
+            ],
+            "title": "Credential Mode"
+          },
+          "base_url_overridable": {
+            "type": "boolean",
+            "title": "Base Url Overridable",
+            "default": false
+          },
+          "icon_key": {
+            "type": "string",
+            "title": "Icon Key"
           }
         },
         "type": "object",
         "required": [
           "pack_id",
           "version",
-          "name"
+          "name",
+          "auth_type",
+          "credential_mode",
+          "icon_key"
         ],
         "title": "ApiConnectorPackSummary"
       },
@@ -826,6 +872,33 @@
               }
             ],
             "title": "Pack Ref"
+          },
+          "installed_pack_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed Pack Version"
+          },
+          "pack_catalog_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Catalog Version"
+          },
+          "pack_update_available": {
+            "type": "boolean",
+            "title": "Pack Update Available",
+            "default": false
           },
           "agent_instructions": {
             "anyOf": [
@@ -2594,6 +2667,129 @@
           "collection_id"
         ],
         "title": "Body_upload_document_documents_upload_post"
+      },
+      "CatalogModelMetadataDTO": {
+        "properties": {
+          "context_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Window",
+            "description": "Total context tokens; copied to profile params.context_window on seed"
+          },
+          "supports_thinking": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports Thinking"
+          },
+          "thinking_effort_options": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CatalogThinkingEffortOptionDTO"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Effort Options"
+          },
+          "default_thinking_effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Thinking Effort"
+          },
+          "exposes_thinking_content": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exposes Thinking Content"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "CatalogModelMetadataDTO",
+        "description": "Known keys from ``providers.yaml`` ``llm_models[].metadata`` (extensible)."
+      },
+      "CatalogProviderMetadataDTO": {
+        "properties": {
+          "thinking_request_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "omit",
+                  "extra_body_thinking",
+                  "reasoning_effort"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thinking Request Mode"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "CatalogProviderMetadataDTO",
+        "description": "Known keys from ``providers.yaml`` ``providers[].metadata`` (extensible)."
+      },
+      "CatalogThinkingEffortOptionDTO": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "CatalogThinkingEffortOptionDTO",
+        "description": "providers.yaml entry: ``{ name, value }`` or string wire value only."
       },
       "ChartDisplayConfigDTO": {
         "properties": {
@@ -6052,13 +6248,27 @@
             "title": "Pack Id"
           },
           "client_id": {
-            "type": "string",
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Client Id"
           },
           "client_secret": {
-            "type": "string",
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Client Secret"
           },
           "redirect_uri": {
@@ -6071,15 +6281,107 @@
               }
             ],
             "title": "Redirect Uri"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "connector_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connector Name"
           }
         },
         "type": "object",
         "required": [
-          "pack_id",
-          "client_id",
-          "client_secret"
+          "pack_id"
         ],
         "title": "InstallApiConnectorPackRequest"
+      },
+      "InstallApiConnectorPackResponse": {
+        "properties": {
+          "connector": {
+            "$ref": "#/components/schemas/ApiConnectorResponse"
+          },
+          "sync_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackSyncSummaryDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "connector"
+        ],
+        "title": "InstallApiConnectorPackResponse"
       },
       "IntegrationOAuthStartResponse": {
         "properties": {
@@ -6524,15 +6826,12 @@
           "metadata": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/CatalogModelMetadataDTO"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Metadata",
-            "description": "Model metadata like description, cost"
+            ]
           },
           "category": {
             "anyOf": [
@@ -6569,6 +6868,10 @@
           "top_p": {
             "type": "number",
             "title": "Top P"
+          },
+          "context_window": {
+            "type": "integer",
+            "title": "Context Window"
           }
         },
         "type": "object",
@@ -6818,6 +7121,13 @@
               }
             ],
             "title": "Token Response Path"
+          },
+          "extra_authorize_params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Extra Authorize Params"
           }
         },
         "additionalProperties": false,
@@ -6829,6 +7139,54 @@
         ],
         "title": "OAuth2AuthConfigSchema",
         "description": "OAuth 2.0 application configuration; user tokens are stored separately."
+      },
+      "PackSyncSummaryDTO": {
+        "properties": {
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          },
+          "staled": {
+            "type": "integer",
+            "title": "Staled"
+          },
+          "unchanged": {
+            "type": "integer",
+            "title": "Unchanged"
+          },
+          "installed_pack_version": {
+            "type": "string",
+            "title": "Installed Pack Version"
+          },
+          "catalog_version": {
+            "type": "string",
+            "title": "Catalog Version"
+          },
+          "scopes_changed": {
+            "type": "boolean",
+            "title": "Scopes Changed",
+            "default": false
+          },
+          "scopes_expanded": {
+            "type": "boolean",
+            "title": "Scopes Expanded",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "added",
+          "updated",
+          "staled",
+          "unchanged",
+          "installed_pack_version",
+          "catalog_version"
+        ],
+        "title": "PackSyncSummaryDTO"
       },
       "PaginatedResponse_ApiOperationResponse_": {
         "properties": {
@@ -7082,15 +7440,12 @@
           "metadata": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/CatalogProviderMetadataDTO"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Metadata",
-            "description": "Provider preset metadata from catalog"
+            ]
           },
           "models": {
             "items": {
@@ -7166,15 +7521,12 @@
           "metadata": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/CatalogProviderMetadataDTO"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Metadata",
-            "description": "Provider preset metadata from catalog"
+            ]
           },
           "models": {
             "items": {
@@ -8193,6 +8545,22 @@
           "skipped"
         ],
         "title": "SyncConnectorResultResponse"
+      },
+      "SyncPackResponse": {
+        "properties": {
+          "connector": {
+            "$ref": "#/components/schemas/ApiConnectorResponse"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/PackSyncSummaryDTO"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connector",
+          "summary"
+        ],
+        "title": "SyncPackResponse"
       },
       "SyncSchemaRequest": {
         "properties": {
@@ -9914,6 +10282,7 @@
     "POST_/api-connectors/{connector_id}/connections/users/{user_id}/test": "admin_test_user_api_connector_connection_api_connectors__connector_id__connections_users__user_id__test_post",
     "POST_/api-connectors/{connector_id}/oauth/start": "start_my_api_connector_oauth_api_connectors__connector_id__oauth_start_post",
     "POST_/api-connectors/{connector_id}/operations": "add_manual_operation_api_connectors__connector_id__operations_post",
+    "POST_/api-connectors/{connector_id}/sync-pack": "sync_pack_manifest_api_connectors__connector_id__sync_pack_post",
     "POST_/api-connectors/{connector_id}/sync-schema": "sync_schema_api_connectors__connector_id__sync_schema_post",
     "POST_/apps/v1/{app_id}/{environment}/api-connectors/{operation_uid}/call": "call_api_connector_v1_apps_v1__app_id___environment__api_connectors__operation_uid__call_post",
     "POST_/apps/v1/{app_id}/{environment}/data/import": "import_live_app_data_v1_apps_v1__app_id___environment__data_import_post",
@@ -14026,7 +14395,7 @@
       "response": {
         "success_status": "201",
         "success_schema": {
-          "$ref": "#/components/schemas/ApiConnectorResponse"
+          "$ref": "#/components/schemas/InstallApiConnectorPackResponse"
         },
         "error_statuses": [
           "422"
@@ -17246,6 +17615,39 @@
         "success_status": "200",
         "success_schema": {
           "$ref": "#/components/schemas/IntegrationOAuthStartResponse"
+        },
+        "error_statuses": [
+          "422"
+        ]
+      },
+      "constraints": {
+        "side_effect": true,
+        "idempotent": false
+      }
+    },
+    "sync_pack_manifest_api_connectors__connector_id__sync_pack_post": {
+      "operation_key": "POST_/api-connectors/{connector_id}/sync-pack",
+      "method": "POST",
+      "path": "/api-connectors/{connector_id}/sync-pack",
+      "summary": "Sync Pack Manifest",
+      "description": "",
+      "request": {
+        "path_params": [
+          {
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Connector Id"
+            },
+            "description": ""
+          }
+        ]
+      },
+      "response": {
+        "success_status": "200",
+        "success_schema": {
+          "$ref": "#/components/schemas/SyncPackResponse"
         },
         "error_statuses": [
           "422"

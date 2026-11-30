@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from apps.shared.domain.actor import ActorContext
-from apps.shared.domain.types import RESOURCE_TYPE_API_CONNECTOR, RESOURCE_TYPE_DATA_SOURCE
+from apps.shared.common.domain.actor import ActorContext
+from apps.shared.common.domain.types import RESOURCE_TYPE_API_CONNECTOR, RESOURCE_TYPE_DATA_SOURCE
 from apps.shared.external_systems.api_connector.domain import OAuth2AuthConfig
 from apps.shared.external_systems.oauth.flow import (
     INTEGRATION_OAUTH_CALLBACK_PATH,
@@ -16,7 +16,7 @@ from apps.shared.external_systems.oauth.flow import (
 )
 from apps.shared.external_systems.oauth.state import OAuthStateCodec
 from apps.shared.infra.oauth import OAuthTokenSet
-from apps.shared.utils.field_cipher import FieldCipher
+from apps.shared.infra.crypto.field_cipher import FieldCipher
 
 
 @pytest.mark.asyncio

@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from apps.shared.domain.actor import ActorContext
-from apps.shared.domain.types import RESOURCE_TYPE_DATA_SOURCE
+from apps.shared.common.domain.actor import ActorContext
+from apps.shared.common.domain.types import RESOURCE_TYPE_DATA_SOURCE
 from apps.shared.external_systems.credentials.repository import UserIntegrationCredentialRepository
 from apps.shared.external_systems.data_source.repository import AssetMetadataRepository, DataSourceRepository
 from apps.shared.external_systems.data_source.schemas import DataSourceCreate
@@ -19,7 +19,7 @@ from apps.shared.external_systems.data_source.user_oauth import (
 )
 from apps.shared.external_systems.domain.types import USER_CONNECTION_CONNECTED
 from apps.shared.infra.oauth import OAuth2TokenClient
-from apps.shared.utils.field_cipher import FieldCipher
+from apps.shared.infra.crypto.field_cipher import FieldCipher
 from tests.helpers.data_source_fixtures import seed_data_source_owner_policies
 from tests.helpers.document_fixtures import create_tenant_user
 
