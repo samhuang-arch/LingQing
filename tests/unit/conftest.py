@@ -15,6 +15,19 @@ def _reject_chroma_http_client(*_args, **_kwargs):
 
 
 @pytest.fixture(autouse=True)
+def _reset_object_store_cache_between_unit_tests():
+    """Prevent cross-test pollution of the process-wide ObjectStore singleton."""
+    from apps.config import reset_file_storage_cache
+    from apps.shared.infra.storage.factory import reset_object_store_cache
+
+    reset_object_store_cache()
+    reset_file_storage_cache()
+    yield
+    reset_object_store_cache()
+    reset_file_storage_cache()
+
+
+@pytest.fixture(autouse=True)
 def _block_unit_test_network_clients(monkeypatch):
     """Fail fast if a unit test constructs a live Chroma HTTP client.
 

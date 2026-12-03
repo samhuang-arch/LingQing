@@ -2,6 +2,15 @@
 
 from __future__ import annotations
 
+import fnmatch
+from pathlib import Path
+
+from apps.shared.common.path_scope import (  # noqa: F401 — domain re-exports
+    DEFAULT_LIST_MAX_FILES,
+    MAX_LIST_MAX_FILES,
+    normalize_relative_path_prefix,
+)
+
 ALLOWED_USER_WORKSPACE_SUFFIXES: frozenset[str] = frozenset(
     {
         ".html",
@@ -24,22 +33,74 @@ ALLOWED_USER_WORKSPACE_SUFFIXES: frozenset[str] = frozenset(
     }
 )
 
+# Broader suffix set for authenticated HTTP serving (images, fonts, media).
+ALLOWED_WORKSPACE_SERVE_SUFFIXES: frozenset[str] = ALLOWED_USER_WORKSPACE_SUFFIXES | frozenset(
+    {
+        ".svg",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".ico",
+        ".mp4",
+        ".webm",
+        ".woff",
+        ".woff2",
+        ".map",
+    }
+)
+
+# Owner preview in browser — no shell/python/sql; web assets only.
+ALLOWED_WORKSPACE_PREVIEW_SUFFIXES: frozenset[str] = frozenset(
+    {
+        ".html",
+        ".htm",
+        ".css",
+        ".js",
+        ".mjs",
+        ".json",
+        ".md",
+        ".svg",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".ico",
+        ".mp4",
+        ".webm",
+        ".woff",
+        ".woff2",
+        ".map",
+        ".txt",
+    }
+)
+
 DEFAULT_READ_MAX_BYTES = 512_000
 DEFAULT_WRITE_MAX_BYTES = 512_000
+DEFAULT_SERVE_MAX_BYTES = 5_242_880  # 5 MiB
 DEFAULT_WRITE_LOCK_TIMEOUT_SECONDS = 2.0
-DEFAULT_LIST_MAX_FILES = 200
-MAX_LIST_MAX_FILES = 500
 
 
 def normalize_workspace_path_prefix(path_prefix: str) -> str:
-    """Normalize optional list scope (empty string = workspace root)."""
-    raw = (path_prefix or "").strip().replace("\\", "/").strip("/")
-    if not raw:
-        return ""
-    parts = [part for part in raw.split("/") if part and part != "."]
-    if ".." in parts:
-        raise ValueError("path_prefix must stay within user workspace")
-    return "/".join(parts)
+    return normalize_relative_path_prefix(path_prefix, root_label="user workspace")
+
+
+def relative_path_matches_glob(relative_path: str, glob_pattern: str) -> bool:
+    """Workspace listing search: basename glob, full-path glob, or plain substring."""
+    pattern = glob_pattern.strip()
+    if not pattern:
+        return True
+    name = Path(relative_path).name
+    if fnmatch.fnmatch(name, pattern):
+        return True
+    if fnmatch.fnmatch(relative_path, pattern):
+        return True
+    if any(ch in pattern for ch in "*?[]"):
+        wrapped = f"*{pattern}*"
+        return fnmatch.fnmatch(relative_path, wrapped) or fnmatch.fnmatch(name, wrapped)
+    return pattern.lower() in relative_path.lower()
 
 
 def normalize_workspace_relative_path(path: str) -> str:
