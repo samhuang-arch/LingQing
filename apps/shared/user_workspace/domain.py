@@ -77,6 +77,9 @@ ALLOWED_WORKSPACE_PREVIEW_SUFFIXES: frozenset[str] = frozenset(
     }
 )
 
+# Internal cap when scanning object keys for workspace search/grep (before glob filter / result cap).
+WORKSPACE_ENUM_SCAN_MAX_KEYS = 50_000
+
 DEFAULT_READ_MAX_BYTES = 512_000
 DEFAULT_WRITE_MAX_BYTES = 512_000
 DEFAULT_SERVE_MAX_BYTES = 5_242_880  # 5 MiB
@@ -108,4 +111,7 @@ def normalize_workspace_relative_path(path: str) -> str:
     normalized = (path or "").strip().replace("\\", "/").lstrip("/")
     if not normalized:
         raise ValueError("path must be a non-empty relative path under the user workspace")
-    return normalized
+    parts = [part for part in normalized.split("/") if part and part != "."]
+    if ".." in parts:
+        raise ValueError("path must stay within the user workspace")
+    return "/".join(parts)

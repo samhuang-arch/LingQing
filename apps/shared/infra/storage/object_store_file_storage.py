@@ -10,12 +10,18 @@ from apps.shared.infra.storage.base import FileStorage
 from apps.shared.infra.storage.factory import get_object_store
 from apps.shared.infra.storage.local_object_store import LocalObjectStore, ObjectNotFoundError
 from apps.shared.infra.storage.object_store import ObjectStore
+from apps.shared.infra.storage.s3_object_store import S3ObjectStore
 
 logger = get_logger(__name__)
 
 
 class ObjectStoreFileStorage(FileStorage):
-    """Persist document layout keys through ``ObjectStore`` (same on-disk tree as ``LocalFileStorage``)."""
+    """Persist document layout keys through ``ObjectStore`` (same on-disk tree as ``LocalFileStorage``).
+
+    ``read`` / ``delete`` / ``exists`` accept canonical document object keys
+    (``tenants/t*/documents/...``) or legacy absolute paths; callers should pass keys from
+    ``resolve_document_object_key``.
+    """
 
     def __init__(self, store: ObjectStore | None = None) -> None:
         self._store = store or get_object_store()
@@ -65,7 +71,9 @@ class ObjectStoreFileStorage(FileStorage):
             if not path.is_file():
                 raise FileNotFoundError(f"File not found: {file_url}")
             return str(path)
-        raise NotImplementedError("get_local_path requires LocalObjectStore")
+        if isinstance(self._store, S3ObjectStore):
+            return await self._store.materialize_local_copy(key)
+        raise NotImplementedError("get_local_path requires LocalObjectStore or S3ObjectStore")
 
     def resolve_key_for_diagnostics(self, file_url: str) -> str:
         """Expose canonical object key (tests and diagnostics)."""

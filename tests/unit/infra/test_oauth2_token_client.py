@@ -203,13 +203,15 @@ async def test_exchange_raises_on_provider_error_payload(monkeypatch):
         payload={"error": "invalid_grant", "error_description": "bad code"},
     )
     client = OAuth2TokenClient()
-    with pytest.raises(ValidationError, match="invalid_grant"):
+    with pytest.raises(ValidationError, match="invalid_grant") as exc_info:
         await client.exchange_code(
             config=_Config(),
             code="bad",
             code_verifier="verifier",
             redirect_uri="https://api.example.test/callback",
         )
+    assert exc_info.value.details.get("oauth_error") == "invalid_grant"
+    assert exc_info.value.details.get("oauth_token_failure_kind") == "token_endpoint_error"
 
 
 @pytest.mark.asyncio
@@ -266,6 +268,49 @@ def test_token_client_config_from_mapping_validates_required_fields():
 
     with pytest.raises(ValidationError, match="token_url and client_id"):
         OAuthTokenClientConfig.from_mapping({"token_url": "", "client_id": "synthetic-client"})
+
+
+def test_build_authorize_url_intercom_omits_pkce():
+    url = build_authorize_url(
+        "https://app.intercom.com/oauth",
+        client_id="synthetic-client",
+        redirect_uri="https://api.example.test/integrations/oauth/callback",
+        state="state-token",
+        code_challenge="challenge-token",
+    )
+    assert "client_id=synthetic-client" in url
+    assert "redirect_uri=" in url
+    assert "state=state-token" in url
+    assert "code_challenge" not in url
+    assert "response_type" not in url
+
+
+@pytest.mark.asyncio
+async def test_exchange_code_intercom_eagle_posts_minimal_body(monkeypatch):
+    session_cls = _patch_session(
+        monkeypatch,
+        status=200,
+        payload={
+            "token_type": "Bearer",
+            "access_token": "dG9rOjBiM...",
+            "token": "dG9rOjBiM...",
+        },
+    )
+    client = OAuth2TokenClient()
+    tokens = await client.exchange_code(
+        config=_Config(token_url="https://api.intercom.io/auth/eagle/token"),
+        code="auth-code-with-equals=",
+        code_verifier="verifier",
+        redirect_uri="https://api.example.test/integrations/oauth/callback",
+    )
+    assert tokens.access_token == "dG9rOjBiM..."
+    assert session_cls.last_post is not None
+    body = session_cls.last_post["data"]
+    assert body == {
+        "code": "auth-code-with-equals=",
+        "client_id": "synthetic-client",
+        "client_secret": "synthetic-secret",
+    }
 
 
 def test_build_authorize_url_preserves_existing_query_and_custom_scope_param():

@@ -16,6 +16,11 @@ from apps.tenant_app_service.agents.domain import (
 )
 from apps.tenant_app_service.skills.resolution import SkillResolver
 
+from apps.tenant_app_service.agents.prompt.system_context import (
+    build_loaded_skills_system_message,
+    build_skills_catalog_system_message,
+)
+
 
 @pytest.fixture
 def empty_tool_registry():
@@ -161,7 +166,7 @@ class TestConfigManagerSkillResolution:
 
             assert tools == []
 
-    def test_get_system_prompt_includes_available_skills(self, empty_tool_registry, mock_runtime):
+    def test_agent_skill_sections_include_available_skills(self, empty_tool_registry, mock_runtime):
         with tempfile.TemporaryDirectory() as data_root:
             builtin_dir = Path(data_root) / "skills"
             self._create_skill_yaml(builtin_dir / "data_analyst.yaml", "data_analyst", "builtin")
@@ -171,13 +176,15 @@ class TestConfigManagerSkillResolution:
                 tool_registry=empty_tool_registry,
             )
             config = self._make_config_manager(skill_res)
-            prompt = config.get_system_prompt([], mock_runtime)
+            catalog = build_skills_catalog_system_message(config, mock_runtime)
+            assert catalog is not None
+            prompt = catalog.content
 
             assert "## Available Skills" in prompt
             assert "(builtin)" in prompt
             assert "data_analyst" in prompt
 
-    def test_get_system_prompt_includes_loaded_skill(self, empty_tool_registry, mock_runtime):
+    def test_agent_skill_sections_include_loaded_skill(self, empty_tool_registry, mock_runtime):
         with tempfile.TemporaryDirectory() as data_root:
             builtin_dir = Path(data_root) / "skills"
             self._create_skill_yaml(builtin_dir / "data_analyst.yaml", "data_analyst", "builtin")
@@ -187,7 +194,9 @@ class TestConfigManagerSkillResolution:
                 tool_registry=empty_tool_registry,
             )
             config = self._make_config_manager(skill_res)
-            prompt = config.get_system_prompt(["data_analyst"], mock_runtime)
+            loaded = build_loaded_skills_system_message(config, mock_runtime, ["data_analyst"])
+            assert loaded is not None
+            prompt = loaded.content
 
             assert "# Loaded Skills" in prompt
             assert "(builtin)" in prompt
@@ -225,7 +234,9 @@ class TestConfigManagerTenantScope:
                 tool_registry=empty_tool_registry,
             )
             config = self._make_config_manager(skill_res)
-            prompt = config.get_system_prompt([], mock_runtime)
+            catalog = build_skills_catalog_system_message(config, mock_runtime)
+            assert catalog is not None
+            prompt = catalog.content
 
             # Tenant scope should appear in the prompt
             assert "(tenant)" in prompt

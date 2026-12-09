@@ -1,4 +1,4 @@
-import type { ArtifactsAutoOpenPreference } from '@/lib/userPreferencesTypes'
+import type { ArtifactsAutoOpenPreference } from '@/lib/workbenchClientSettings'
 import type { Message } from '@/types'
 
 export function shouldAutoOpenArtifactsPanel(
@@ -27,7 +27,9 @@ export function getLatestMessageTimestamp(messages: Message[]): number {
   return latest
 }
 
-export function getLatestSessionWindow(messages: Message[]): { startMs: number; endMs: number } | null {
+export function getLatestSessionWindow(
+  messages: Message[]
+): { startMs: number; endMs: number } | null {
   if (messages.length === 0) return null
 
   let latestSessionId: string | null = null

@@ -7,7 +7,11 @@ import { Button } from '@/components/ui/button'
 import { useArtifacts } from '@/hooks/useArtifacts'
 import { useAuth } from '@/hooks/useAuth'
 import { useThread, useThreads } from '@/hooks/useThreads'
-import { useUserPreferences } from '@/hooks/useUserPreferences'
+import { useWorkbenchClientSettings } from '@/hooks/useWorkbenchClientSettings'
+import {
+  getWorkbenchModelProfileOverride,
+  setWorkbenchModelProfileOverride,
+} from '@/lib/workbenchClientSettings'
 import { useAgentThinkingEffortControl } from '@/hooks/useAgentThinkingEffortControl'
 import { resolveThreadLoadError } from '@/hooks/useChatHistory'
 import { useWorkbenchChat } from '@/hooks/useWorkbenchChat'
@@ -27,39 +31,50 @@ import { useAgents } from '@/hooks/useAgents'
 import { SYSTEM_AGENT_ONE_ID } from '@/lib/agentsApi'
 import { FolderOpen, PanelRight } from 'lucide-react'
 
-i18n.addResourceBundle('en', 'translation', {
-  workbench: {
-    createThreadFailed: 'Failed to create chat thread. Please try again.',
-    streamDisconnected:
-      'Connection lost while the agent was working. Waiting for the response…',
-    streamFailed: 'The agent could not finish this turn. Please try again.',
-    threadBusy:
-      'The previous turn is still finishing on the server. Wait a moment, then send again.',
-    authRequired: 'Your session expired. Sign in again and retry.',
-    openArtifacts: 'Open artifacts',
-    openWorkspace: 'Workspace files',
-    artifactReady: 'New artifact ready',
-    viewArtifact: 'View',
-    untitledThread: 'Conversation',
-    selectAgent: 'Agent',
+i18n.addResourceBundle(
+  'en',
+  'translation',
+  {
+    workbench: {
+      createThreadFailed: 'Failed to create chat thread. Please try again.',
+      streamDisconnected: 'Connection lost while the agent was working. Waiting for the response…',
+      streamFailed: 'The agent could not finish this turn. Please try again.',
+      threadBusy:
+        'The previous turn is still finishing on the server. Wait a moment, then send again.',
+      authRequired: 'Your session expired. Sign in again and retry.',
+      openArtifacts: 'Open artifacts',
+      openWorkspace: 'Workspace files',
+      artifactReady: 'New artifact ready',
+      viewArtifact: 'View',
+      untitledThread: 'Conversation',
+      selectAgent: 'Agent',
+    },
   },
-}, true, true)
+  true,
+  true
+)
 
-i18n.addResourceBundle('zh', 'translation', {
-  workbench: {
-    createThreadFailed: '创建对话失败，请重试。',
-    streamDisconnected: '连接中断，智能体仍在后台处理，正在等待回复…',
-    streamFailed: '智能体未能完成本轮对话，请重试。',
-    threadBusy: '上一轮仍在服务器上收尾，请稍候再发送。',
-    authRequired: '登录已过期，请重新登录后再试。',
-    openArtifacts: '打开产物',
-    openWorkspace: '工作区文件',
-    artifactReady: '新产物已就绪',
-    viewArtifact: '查看',
-    untitledThread: '对话',
-    selectAgent: '智能体',
+i18n.addResourceBundle(
+  'zh',
+  'translation',
+  {
+    workbench: {
+      createThreadFailed: '创建对话失败，请重试。',
+      streamDisconnected: '连接中断，智能体仍在后台处理，正在等待回复…',
+      streamFailed: '智能体未能完成本轮对话，请重试。',
+      threadBusy: '上一轮仍在服务器上收尾，请稍候再发送。',
+      authRequired: '登录已过期，请重新登录后再试。',
+      openArtifacts: '打开产物',
+      openWorkspace: '工作区文件',
+      artifactReady: '新产物已就绪',
+      viewArtifact: '查看',
+      untitledThread: '对话',
+      selectAgent: '智能体',
+    },
   },
-}, true, true)
+  true,
+  true
+)
 
 type WorkbenchRightPanel = 'closed' | 'artifacts' | 'workspace'
 
@@ -71,10 +86,10 @@ export default function WorkbenchPage() {
   const [searchParams] = useSearchParams()
   const { threadId: threadIdParam } = useParams<{ threadId?: string }>()
   const { data: agents = [], isSuccess: agentsLoaded, isError: agentsFailed } = useAgents()
-  const { preferences, updatePreferences } = useUserPreferences()
+  const { settings, updateSettings } = useWorkbenchClientSettings()
   const [currentThreadId, setCurrentThreadId] = useState<string | null>(null)
   const [selectedAgentId, setSelectedAgentId] = useState<number>(
-    Number(searchParams.get('agent')) || preferences.lastAgentId || SYSTEM_AGENT_ONE_ID
+    Number(searchParams.get('agent')) || settings.lastAgentId || SYSTEM_AGENT_ONE_ID
   )
   const [rightPanel, setRightPanel] = useState<WorkbenchRightPanel>('closed')
   const [departedThreadId, setDepartedThreadId] = useState<string | null>(null)
@@ -100,11 +115,11 @@ export default function WorkbenchPage() {
 
   const accessibleAgentIds = useMemo(() => new Set(agents.map((agent) => agent.id)), [agents])
   const fallbackAgentId = useMemo(() => {
-    if (accessibleAgentIds.has(preferences.lastAgentId)) {
-      return preferences.lastAgentId
+    if (accessibleAgentIds.has(settings.lastAgentId)) {
+      return settings.lastAgentId
     }
     return agents[0]?.id ?? SYSTEM_AGENT_ONE_ID
-  }, [accessibleAgentIds, agents, preferences.lastAgentId])
+  }, [accessibleAgentIds, agents, settings.lastAgentId])
   const {
     threads,
     isLoading: threadsLoading,
@@ -172,8 +187,45 @@ export default function WorkbenchPage() {
   }, [])
 
   const chatHistoryEnabled =
-    Boolean(currentThreadId) &&
-    (!isDeepLinkThread || (routeThreadFetched && Boolean(routeThread)))
+    Boolean(currentThreadId) && (!isDeepLinkThread || (routeThreadFetched && Boolean(routeThread)))
+
+  const modelProfileOverride = useMemo(
+    () => getWorkbenchModelProfileOverride(settings, selectedAgentId),
+    [settings, selectedAgentId]
+  )
+
+  const {
+    thinkingEffortControlEnabled,
+    thinkingEffortOptions,
+    defaultThinkingEffortValue,
+    agentModelId,
+    agentProfileName,
+    agentModelProfileId,
+    effectiveModelProfileId,
+    modelOptions,
+  } = useAgentThinkingEffortControl(selectedAgentId, modelProfileOverride)
+
+  const selectedModelProfileId = modelProfileOverride ?? effectiveModelProfileId ?? null
+
+  const handleModelProfileChange = useCallback(
+    (profileId: number) => {
+      const clearOverride =
+        (agentModelProfileId != null && profileId === agentModelProfileId) ||
+        (agentModelProfileId == null &&
+          effectiveModelProfileId != null &&
+          profileId === effectiveModelProfileId)
+      const next = setWorkbenchModelProfileOverride(
+        settings,
+        selectedAgentId,
+        clearOverride ? undefined : profileId
+      )
+      updateSettings({
+        modelProfileIdByAgent: next.modelProfileIdByAgent,
+        thinkingEffort: '',
+      })
+    },
+    [agentModelProfileId, effectiveModelProfileId, selectedAgentId, settings, updateSettings]
+  )
 
   const {
     displayMessages,
@@ -200,8 +252,9 @@ export default function WorkbenchPage() {
     reloadArtifacts,
     selectArtifact,
     setArtifactsPanelVisible: setArtifactsPanelVisibleFromChat,
-    artifactsAutoOpen: preferences.artifactsAutoOpen,
-    thinkingEffort: preferences.thinkingEffort,
+    artifactsAutoOpen: settings.artifactsAutoOpen,
+    thinkingEffort: settings.thinkingEffort,
+    modelProfileId: modelProfileOverride,
     isArtifactsPanelDismissedForThread: () => artifactsPanelDismissedForThreadRef.current,
     isArtifactsPanelVisible: () => rightPanelRef.current === 'artifacts',
     onNewArtifactsWhilePanelClosed: (newArtifacts) => {
@@ -230,31 +283,22 @@ export default function WorkbenchPage() {
   const latestThread = accessibleThreads[0] || null
   const currentThread = sortedThreads.find((thread) => thread.id === currentThreadId) || null
   const selectedAgent = agents.find((agent) => agent.id === selectedAgentId)
-  const {
-    thinkingEffortControlEnabled,
-    thinkingEffortOptions,
-    defaultThinkingEffortValue,
-    agentModelId,
-    agentProfileName,
-  } = useAgentThinkingEffortControl(selectedAgentId)
 
   useEffect(() => {
     if (!defaultThinkingEffortValue) {
       return
     }
     const allowed = new Set(thinkingEffortOptions.map((option) => option.value))
-    const current = preferences.thinkingEffort
+    const current = settings.thinkingEffort
     if (!current || !allowed.has(current)) {
-      updatePreferences({ thinkingEffort: defaultThinkingEffortValue })
+      updateSettings({ thinkingEffort: defaultThinkingEffortValue })
     }
-  }, [
-    defaultThinkingEffortValue,
-    preferences.thinkingEffort,
-    thinkingEffortOptions,
-    updatePreferences,
-  ])
+  }, [defaultThinkingEffortValue, settings.thinkingEffort, thinkingEffortOptions, updateSettings])
   const agentAccessRevoked =
-    agentsLoaded && !agentsFailed && selectedAgentId > 0 && !agents.some((agent) => agent.id === selectedAgentId)
+    agentsLoaded &&
+    !agentsFailed &&
+    selectedAgentId > 0 &&
+    !agents.some((agent) => agent.id === selectedAgentId)
   const sessionTitle = currentThread?.title || t('workbench.untitledThread')
   const isRightPanelOpen = rightPanel !== 'closed'
   const showArtifactsPanel = rightPanel === 'artifacts' && artifacts.length > 0
@@ -283,13 +327,13 @@ export default function WorkbenchPage() {
     if (hasQueryAgent) {
       if (!accessibleAgentIds.has(queryAgentId)) {
         setSelectedAgentId(fallbackAgentId)
-        updatePreferences({ lastAgentId: fallbackAgentId })
+        updateSettings({ lastAgentId: fallbackAgentId })
         navigate('/workbench', { replace: true })
         return
       }
       if (queryAgentId !== selectedAgentId) {
         setSelectedAgentId(queryAgentId)
-        updatePreferences({ lastAgentId: queryAgentId })
+        updateSettings({ lastAgentId: queryAgentId })
       }
       return
     }
@@ -305,13 +349,13 @@ export default function WorkbenchPage() {
       }
       if (routeThread.agent_id !== selectedAgentId) {
         setSelectedAgentId(routeThread.agent_id)
-        updatePreferences({ lastAgentId: routeThread.agent_id })
+        updateSettings({ lastAgentId: routeThread.agent_id })
       }
       return
     }
     if (!accessibleAgentIds.has(selectedAgentId)) {
       setSelectedAgentId(fallbackAgentId)
-      updatePreferences({ lastAgentId: fallbackAgentId })
+      updateSettings({ lastAgentId: fallbackAgentId })
     }
   }, [
     accessibleAgentIds,
@@ -326,7 +370,7 @@ export default function WorkbenchPage() {
     routeThreadFetched,
     selectedAgentId,
     threadIdParam,
-    updatePreferences,
+    updateSettings,
   ])
 
   useEffect(() => {
@@ -376,12 +420,12 @@ export default function WorkbenchPage() {
   const handleNewThread = useCallback(async () => {
     try {
       const newThread = await createThread({ agentId: selectedAgentId })
-      updatePreferences({ lastAgentId: selectedAgentId })
+      updateSettings({ lastAgentId: selectedAgentId })
       navigate(`/workbench/${newThread.id}`)
     } catch (error) {
       console.error('Failed to create thread:', error)
     }
-  }, [createThread, navigate, selectedAgentId, updatePreferences])
+  }, [createThread, navigate, selectedAgentId, updateSettings])
 
   const handleThreadSelect = useCallback(
     (threadId: string) => {
@@ -416,14 +460,16 @@ export default function WorkbenchPage() {
   return (
     <div id="workbench" className="flex h-full overflow-hidden">
       <div className="flex-1 flex overflow-hidden">
-        <div className={`flex flex-col overflow-hidden flex-1 ${isRightPanelOpen ? 'min-w-[16rem]' : ''}`}>
+        <div
+          className={`flex flex-col overflow-hidden flex-1 ${isRightPanelOpen ? 'min-w-[16rem]' : ''}`}
+        >
           <div className="flex items-center gap-2 px-3 py-1.5 border-b min-h-11">
             <Select
               value={String(selectedAgentId)}
               onValueChange={(value) => {
                 const nextId = Number(value)
                 setSelectedAgentId(nextId)
-                updatePreferences({ lastAgentId: nextId })
+                updateSettings({ lastAgentId: nextId })
                 navigate(`/workbench?agent=${nextId}`)
               }}
             >
@@ -469,7 +515,9 @@ export default function WorkbenchPage() {
                   aria-label={t('workbench.openArtifacts')}
                 >
                   <PanelRight className="h-4 w-4" />
-                  <span className="ml-1.5 tabular-nums text-xs text-muted-foreground">{artifacts.length}</span>
+                  <span className="ml-1.5 tabular-nums text-xs text-muted-foreground">
+                    {artifacts.length}
+                  </span>
                 </Button>
               ) : null}
             </div>
@@ -482,15 +530,16 @@ export default function WorkbenchPage() {
             isBusy={showWorkingIndicator}
             streamingContent={isStreaming ? streamingContent : ''}
             streamingToolCalls={isStreaming ? streamingToolCalls : []}
-            sendKeyPreference={preferences.sendKey}
-            artifactsAutoOpen={preferences.artifactsAutoOpen}
-            thinkingEffort={
-              preferences.thinkingEffort || defaultThinkingEffortValue || ''
-            }
+            sendKeyPreference={settings.sendKey}
+            artifactsAutoOpen={settings.artifactsAutoOpen}
+            thinkingEffort={settings.thinkingEffort || defaultThinkingEffortValue || ''}
             thinkingEffortOptions={thinkingEffortOptions}
             thinkingEffortControlEnabled={thinkingEffortControlEnabled}
             agentModelId={agentModelId}
             agentProfileName={agentProfileName}
+            modelOptions={modelOptions}
+            selectedModelProfileId={selectedModelProfileId}
+            onModelProfileChange={handleModelProfileChange}
             threadId={currentThreadId || undefined}
             isLoadingHistory={displayHistoryLoading}
             threadLoadError={displayThreadLoadError}
@@ -505,13 +554,13 @@ export default function WorkbenchPage() {
             onLoadMore={handleLoadMore}
             onSendMessage={handleSendMessage}
             onSendKeyPreferenceChange={(value) => {
-              updatePreferences({ sendKey: value })
+              updateSettings({ sendKey: value })
             }}
             onArtifactsAutoOpenChange={(value) => {
-              updatePreferences({ artifactsAutoOpen: value })
+              updateSettings({ artifactsAutoOpen: value })
             }}
             onThinkingEffortChange={(value) => {
-              updatePreferences({ thinkingEffort: value })
+              updateSettings({ thinkingEffort: value })
             }}
             onHitlApprovedContinue={handleHitlApprovedContinue}
             onHitlRejected={handleHitlRejected}

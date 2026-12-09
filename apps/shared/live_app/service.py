@@ -13,10 +13,13 @@ from apps.shared.artifact.domain import ArtifactType
 from apps.shared.artifact.lifecycle import ArtifactLifecycle
 from apps.shared.artifact.schemas import Artifact
 from apps.shared.audit_event.repository import AuditEventRepository
-from apps.shared.authz.ta_permissions import TenantAppPermissions
-from apps.shared.authz.ta_rbac import role_has_permission
+from apps.shared.authz.acl_share_config import actor_has_resource_manage_bypass
 from apps.shared.common.domain.actor import ActorContext
 from apps.shared.common.exceptions import InternalServiceError, ResourceNotFoundError, ValidationError
+from apps.shared.common.live_app_environment import (
+    ALLOWED_LIVE_APP_ENVIRONMENTS,
+    DEFAULT_LIVE_APP_ENVIRONMENT,
+)
 from apps.shared.core.base_service import TenantAwareService
 from apps.shared.external_systems.data_source.repository import DataSourceRepository
 from apps.shared.infra.logging import get_logger
@@ -43,8 +46,6 @@ from apps.shared.live_app.schemas import (
     LiveAppRecordDTO,
 )
 from apps.shared.live_app.workspace import (
-    ALLOWED_LIVE_APP_ENVIRONMENTS,
-    DEFAULT_LIVE_APP_ENVIRONMENT,
     LiveAppWriteLockTimeoutError,
     commit_app_changes,
     delete_app_file,
@@ -127,17 +128,14 @@ class LiveAppService(TenantAwareService):
         return domain_live_app_to_dto(db_live_app_to_domain(live_app))
 
     async def list_apps_for_actor(self, *, actor: ActorContext) -> LiveAppListDTO:
-        has_manage = await role_has_permission(
-            db=self.db_session,
+        has_manage_bypass = await actor_has_resource_manage_bypass(
+            self.db_session,
             tenant_id=actor.tenant_id,
-            role_key=actor.user_role,
-            permission=TenantAppPermissions.ARTIFACTS_MANAGE,
+            user_role=actor.user_role,
+            resource_type=ArtifactType.APP.value,
         )
-        apps = await self.artifacts.list_entities(
-            user_id=actor.user_id,
-            has_manage=has_manage,
-        )
-        return domain_live_app_list_to_dto([db_live_app_to_domain(item) for item in apps])
+        apps = await self.list_apps(actor.user_id, has_manage_bypass=has_manage_bypass)
+        return domain_live_app_list_to_dto(apps)
 
     async def get_entry_page_for_actor(
         self,
@@ -532,22 +530,22 @@ class LiveAppService(TenantAwareService):
         self,
         user_id: int,
         *,
-        has_artifacts_manage: bool = False,
+        has_manage_bypass: bool = False,
     ) -> list[LiveAppRecord]:
         return await self._list_apps(
             user_id=user_id,
-            has_artifacts_manage=has_artifacts_manage,
+            has_manage_bypass=has_manage_bypass,
         )
 
     async def _list_apps(
         self,
         user_id: int,
         *,
-        has_artifacts_manage: bool = False,
+        has_manage_bypass: bool = False,
     ) -> list[LiveAppRecord]:
         apps = await self.artifacts.list_entities(
             user_id=user_id,
-            has_manage=has_artifacts_manage,
+            has_manage=has_manage_bypass,
         )
         return [db_live_app_to_domain(item) for item in apps]
 
@@ -1563,9 +1561,7 @@ class LiveAppService(TenantAwareService):
                 },
             )
 
-        from_files = list_all_app_file_paths(
-            tenant_id=self.tenant_id, app_id=app_id, environment=normalized_from_env
-        )
+        from_files = list_all_app_file_paths(tenant_id=self.tenant_id, app_id=app_id, environment=normalized_from_env)
         to_files = list_all_app_file_paths(tenant_id=self.tenant_id, app_id=app_id, environment=normalized_to_env)
         from_set = set(from_files)
         to_set = set(to_files)

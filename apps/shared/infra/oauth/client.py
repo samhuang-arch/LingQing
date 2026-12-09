@@ -4,13 +4,63 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 import aiohttp
 
 from apps.shared.common.exceptions import ValidationError
 from apps.shared.infra.oauth.constants import TOKEN_AUTH_METHOD_CLIENT_SECRET_BASIC
 from apps.shared.infra.oauth.models import OAuthTokenEndpointConfig, OAuthTokenSet
+
+# monday.com oauth_ms token responses ship a single CSP header ~11.3 KiB (measured 2025-12); aiohttp default is 8190.
+_OAUTH_TOKEN_HTTP_MAX_HEADER_BYTES = 16_384
+_INTERCOM_EAGLE_TOKEN_PATH = "/auth/eagle/token"
+
+
+def _is_intercom_eagle_token_url(token_url: str) -> bool:
+    parts = urlsplit(token_url) if "://" in token_url else None
+    if parts is None:
+        return False
+    return parts.path.rstrip("/") == _INTERCOM_EAGLE_TOKEN_PATH
+
+
+def _clip_oauth_error_text(value: str, *, max_len: int = 240) -> str:
+    cleaned = " ".join(value.split())
+    return cleaned[:max_len]
+
+
+def _oauth_error_code(payload: dict[str, Any]) -> str | None:
+    error = payload.get("error")
+    if isinstance(error, str) and error.strip():
+        return error.strip()
+    return None
+
+
+def _oauth_token_validation_error(
+    *,
+    message: str,
+    failure_kind: str,
+    http_status: int | None = None,
+    oauth_error: str | None = None,
+) -> ValidationError:
+    details: dict[str, Any] = {"oauth_token_failure_kind": failure_kind}
+    if http_status is not None:
+        details["http_status"] = http_status
+    if oauth_error:
+        details["oauth_error"] = oauth_error
+    return ValidationError(message, details)
+
+
+def _oauth_token_payload_hint(payload: dict[str, Any]) -> str:
+    """Safe IdP error fields for logs and portal hints (no tokens)."""
+    error = payload.get("error")
+    if not isinstance(error, str) or not error.strip():
+        return ""
+    parts = [error.strip()]
+    description = payload.get("error_description")
+    if isinstance(description, str) and description.strip():
+        parts.append(_clip_oauth_error_text(description))
+    return f" ({'; '.join(parts)})"
 
 
 class OAuth2TokenClient:
@@ -22,12 +72,16 @@ class OAuth2TokenClient:
         code_verifier: str,
         redirect_uri: str,
     ) -> OAuthTokenSet:
-        data = {
-            "grant_type": "authorization_code",
-            "code": code,
-            "code_verifier": code_verifier,
-            "redirect_uri": redirect_uri,
-        }
+        if _is_intercom_eagle_token_url(config.token_url):
+            # https://developers.intercom.com/docs/.../setting-up-oauth — code + client credentials only.
+            data = {"code": code}
+        else:
+            data = {
+                "grant_type": "authorization_code",
+                "code": code,
+                "code_verifier": code_verifier,
+                "redirect_uri": redirect_uri,
+            }
         return await self._request_token(config=config, data=data)
 
     async def refresh(
@@ -60,7 +114,11 @@ class OAuth2TokenClient:
 
         timeout = aiohttp.ClientTimeout(total=30)
         try:
-            async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with aiohttp.ClientSession(
+                timeout=timeout,
+                max_line_size=_OAUTH_TOKEN_HTTP_MAX_HEADER_BYTES,
+                max_field_size=_OAUTH_TOKEN_HTTP_MAX_HEADER_BYTES,
+            ) as session:
                 async with session.post(
                     config.token_url,
                     data=request_data,
@@ -69,14 +127,45 @@ class OAuth2TokenClient:
                 ) as response:
                     payload = await self._response_payload(response)
                     if response.status < 200 or response.status >= 300:
-                        raise ValidationError(f"OAuth token endpoint returned HTTP {response.status}")
+                        hint = _oauth_token_payload_hint(payload)
+                        raise _oauth_token_validation_error(
+                            message=f"OAuth token endpoint returned HTTP {response.status}{hint}",
+                            failure_kind="token_endpoint_error",
+                            http_status=response.status,
+                            oauth_error=_oauth_error_code(payload),
+                        )
+        except aiohttp.ClientResponseError as exc:
+            status = exc.status
+            message = _clip_oauth_error_text(exc.message or str(exc))
+            raise _oauth_token_validation_error(
+                message=f"OAuth token endpoint returned HTTP {status} ({message})",
+                failure_kind="token_endpoint_error",
+                http_status=status,
+            ) from exc
         except (aiohttp.ClientError, TimeoutError) as exc:
-            raise ValidationError("OAuth token endpoint request failed") from exc
+            cause = _clip_oauth_error_text(str(exc) or type(exc).__name__)
+            raise _oauth_token_validation_error(
+                message=f"OAuth token endpoint request failed ({cause})",
+                failure_kind="transport",
+            ) from exc
 
         token_payload = self._nested_payload(payload, config.token_response_path)
         error = token_payload.get("error") or payload.get("error")
         if error:
-            raise ValidationError(f"OAuth token exchange failed: {error}")
+            merged = {**payload, **token_payload}
+            hint = _oauth_token_payload_hint(merged)
+            oauth_error = _oauth_error_code(merged) or str(error)
+            if hint:
+                raise _oauth_token_validation_error(
+                    message=f"OAuth token exchange failed{hint}",
+                    failure_kind="token_endpoint_error",
+                    oauth_error=oauth_error,
+                )
+            raise _oauth_token_validation_error(
+                message=f"OAuth token exchange failed: {error}",
+                failure_kind="token_endpoint_error",
+                oauth_error=oauth_error,
+            )
         access_token = token_payload.get("access_token")
         if not isinstance(access_token, str) or not access_token:
             raise ValidationError("OAuth token response did not include access_token")

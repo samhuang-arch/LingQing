@@ -32,6 +32,12 @@ class ChatTurnPrepareCompleteMixin:
         before invoking the agent.
         """
         agent_id = await self._resolve_agent_id(request)
+        if request.model_profile_id is not None:
+            from apps.shared.llm_providers.service import LLMProviderConfigService
+
+            await LLMProviderConfigService(self.tenant_id, self.db).validate_agent_model_profile(
+                request.model_profile_id
+            )
         self.logger.info(
             "%s turn prepare tenant=%s agent=%s user_id=%s thread_id=%s",
             log_label,
@@ -46,6 +52,7 @@ class ChatTurnPrepareCompleteMixin:
         trigger_message_id: str | None = None
         invoke_index = 0
         session_id = str(uuid4())
+        thread_title: str | None = None
 
         agent_graph, capability_profile = await self._get_agent_graph(agent_id, current_user)
         lc_messages = self._convert_to_langchain_messages([request.message])
@@ -57,7 +64,7 @@ class ChatTurnPrepareCompleteMixin:
         )
 
         tenant = await self.get_tenant_domain()
-        config = self._build_runtime_config(
+        config = await self._build_runtime_config(
             tenant=tenant,
             current_user=current_user,
             request=request,
@@ -102,6 +109,17 @@ class ChatTurnPrepareCompleteMixin:
         elif effective_thread_id:
             run_service = self._thread_runs()
             agent_ids = request.agent_ids if request.agent_ids is not None else [agent_id]
+            thread_title = await self.maybe_auto_generate_thread_title(
+                request.message.content,
+                effective_thread_id,
+                session_id,
+            )
+            if thread_title:
+                self.logger.info(
+                    "Created thread title to '%s' for thread %s",
+                    thread_title,
+                    effective_thread_id,
+                )
             _, runs = await run_service.send_human_and_create_runs(
                 thread_id=effective_thread_id,
                 content=request.message.content,
@@ -117,7 +135,7 @@ class ChatTurnPrepareCompleteMixin:
                 await self._thread_runs().mark_run_running(run_id)
 
         if run_id:
-            config = self._build_runtime_config(
+            config = await self._build_runtime_config(
                 tenant=tenant,
                 current_user=current_user,
                 request=request,
@@ -130,12 +148,6 @@ class ChatTurnPrepareCompleteMixin:
                 trigger_message_id=trigger_message_id,
                 invoke_index=invoke_index,
             )
-
-        thread_title = await self.create_thread_title_if_1st_message(
-            request.message.content, request.thread_id, session_id
-        )
-        if thread_title:
-            self.logger.info(f"Created thread title to '{thread_title}' for thread {request.thread_id}")
 
         return PreparedChatStream(
             session_id=session_id,
@@ -178,7 +190,7 @@ class ChatTurnPrepareCompleteMixin:
         tenant = await self.get_tenant_domain()
         agent_graph, capability_profile = await self._get_agent_graph(agent_id, current_user)
 
-        config = self._build_runtime_config(
+        config = await self._build_runtime_config(
             tenant=tenant,
             current_user=current_user,
             request=request,
@@ -224,9 +236,7 @@ class ChatTurnPrepareCompleteMixin:
                     session_id,
                 )
 
-                effective_thread_id = request.thread_id or create_thread_id(
-                    current_user.id, self.tenant_id, agent_id
-                )
+                effective_thread_id = request.thread_id or create_thread_id(current_user.id, self.tenant_id, agent_id)
 
                 return ChatResponse(
                     response=Message(

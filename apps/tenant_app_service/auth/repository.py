@@ -278,17 +278,13 @@ class UserRepository(BaseRepository[User]):
         return user
 
     async def update_preferences(self, user_id: int, preferences_patch: dict) -> User | None:
-        """Update user preferences with a shallow merge."""
+        """Replace ``users.preferences`` with the merged document from the auth service."""
         result = await self.db.execute(select(User).where(User.id == user_id))
         user = result.scalar_one_or_none()
         if not user:
             return None
 
-        current_preferences = user.preferences if isinstance(user.preferences, dict) else {}
-        user.preferences = {
-            **current_preferences,
-            **preferences_patch,
-        }
+        user.preferences = dict(preferences_patch)
         await self.db.flush()
         return user
 
@@ -359,11 +355,7 @@ class UserRepository(BaseRepository[User]):
         """Count users matching optional username/id search within tenant."""
         tenant_scope = TenantMembership.tenant_id == tenant_id
         search_filter = username_or_id_search_filter(search_query)
-        filtered_subq = (
-            select(User.id)
-            .join(TenantMembership, TenantMembership.user_id == User.id)
-            .where(tenant_scope)
-        )
+        filtered_subq = select(User.id).join(TenantMembership, TenantMembership.user_id == User.id).where(tenant_scope)
         if search_filter is not None:
             filtered_subq = filtered_subq.where(search_filter)
 

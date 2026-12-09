@@ -9,10 +9,7 @@ import {
 import { getApiErrorMessage } from '@/lib/api'
 import { useNotification } from '@/hooks/useNotification'
 import i18n from '@/i18n/config'
-import {
-  currentUserProfileQueryKey,
-  useCurrentUserProfile,
-} from '@/hooks/useCurrentUserProfile'
+import { currentUserProfileQueryKey, useCurrentUserProfile } from '@/hooks/useCurrentUserProfile'
 import { isValidIanaTimeZone } from '@/lib/timezones'
 import { isDateTimeFormatId } from '@/lib/datetimeFormats'
 
@@ -50,6 +47,20 @@ export function useUserProfile() {
       await passwordMutation.mutateAsync(data)
     } catch (err: unknown) {
       const errorMsg = getApiErrorMessage(err, i18n.t('userProfile.passwordChangeFailed'))
+      throw new Error(errorMsg)
+    }
+  }
+
+  const handleUpdateAgentContext = async (payload: { bio: string; agent_instructions: string }) => {
+    try {
+      return await preferencesMutation.mutateAsync({
+        agent_context: {
+          bio: payload.bio.trim() || null,
+          agent_instructions: payload.agent_instructions.trim() || null,
+        },
+      })
+    } catch (err: unknown) {
+      const errorMsg = getApiErrorMessage(err, i18n.t('userProfile.agentContextUpdateFailed'))
       throw new Error(errorMsg)
     }
   }
@@ -93,5 +104,6 @@ export function useUserProfile() {
     fetchProfile,
     handleChangePassword,
     handleUpdateDateTimePreferences,
+    handleUpdateAgentContext,
   }
 }

@@ -1,5 +1,4 @@
 import json
-import os
 
 import pytest
 
@@ -97,9 +96,9 @@ async def test_run_bash_script_non_zero_exit_returns_error(monkeypatch, runnable
 
     assert result.status == ToolResultStatus.ERROR
     assert result.error.code == "SANDBOX_COMMAND_FAILED"
-    assert "Output (first 5 lines):" in result.error.message
+    assert "Output snippet:" in result.error.message
     assert "failed" in result.error.message
-    assert "Full stdout/stderr available in exception metadata" in result.error.message
+    assert "Full stdout/stderr is included in the execution result." in result.error.message
 
 
 @pytest.mark.asyncio
@@ -131,7 +130,7 @@ async def test_run_bash_script_non_zero_exit_no_output(monkeypatch, runnable_con
     assert result.error.code == "SANDBOX_COMMAND_FAILED"
     assert "Command exited with non-zero code: 1" in result.error.message
     assert "No output captured (stdout and stderr are empty)" in result.error.message
-    assert "Full stdout/stderr available in exception metadata" in result.error.message
+    assert "Full stdout/stderr is included in the execution result." in result.error.message
 
 
 @pytest.mark.asyncio
@@ -350,9 +349,7 @@ def test_resolve_skill_env_vars_no_config():
     """No config.json -> empty dict."""
     from apps.tenant_app_service.agents.tools.bash_sandbox import _resolve_skill_env_vars
 
-    result = _resolve_skill_env_vars(
-        "cd /skills-tenant/my-skill && python3 run.py", tenant_id=1, user_id=1
-    )
+    result = _resolve_skill_env_vars("cd /skills-tenant/my-skill && python3 run.py", tenant_id=1, user_id=1)
     assert result == {}
 
 
@@ -366,6 +363,7 @@ def test_resolve_skill_env_vars_no_skill_path():
 def test_resolve_tenant_skill_env_vars(monkeypatch):
     """Mock SkillService to avoid filesystem/encryption dependencies."""
     from unittest.mock import MagicMock
+
     from apps.tenant_app_service.agents.tools.bash_sandbox import _resolve_skill_env_vars
 
     mock_svc = MagicMock()
@@ -375,9 +373,7 @@ def test_resolve_tenant_skill_env_vars(monkeypatch):
         lambda: mock_svc,
     )
 
-    result = _resolve_skill_env_vars(
-        "cd /skills-tenant/my-skill && python3 run.py", tenant_id=42, user_id=7
-    )
+    result = _resolve_skill_env_vars("cd /skills-tenant/my-skill && python3 run.py", tenant_id=42, user_id=7)
     assert result == {"API_KEY": "sk-test-key"}
     mock_svc.get_decrypted_env_vars.assert_called_once_with(42, 7, "tenant", "my-skill")
 
@@ -385,6 +381,7 @@ def test_resolve_tenant_skill_env_vars(monkeypatch):
 def test_resolve_personal_skill_env_vars(monkeypatch):
     """Mock SkillService to avoid filesystem/encryption dependencies."""
     from unittest.mock import MagicMock
+
     from apps.tenant_app_service.agents.tools.bash_sandbox import _resolve_skill_env_vars
 
     mock_svc = MagicMock()
@@ -394,9 +391,7 @@ def test_resolve_personal_skill_env_vars(monkeypatch):
         lambda: mock_svc,
     )
 
-    result = _resolve_skill_env_vars(
-        "cd /workspace/skills/my-skill && python3 run.py", tenant_id=42, user_id=7
-    )
+    result = _resolve_skill_env_vars("cd /workspace/skills/my-skill && python3 run.py", tenant_id=42, user_id=7)
     assert result == {"TOKEN": "personal-token"}
     mock_svc.get_decrypted_env_vars.assert_called_once_with(42, 7, "personal", "my-skill")
 
@@ -404,9 +399,11 @@ def test_resolve_personal_skill_env_vars(monkeypatch):
 def test_resolve_multiple_skills_env_vars(monkeypatch):
     """Mock SkillService to test multi-skill env var resolution."""
     from unittest.mock import MagicMock
+
     from apps.tenant_app_service.agents.tools.bash_sandbox import _resolve_skill_env_vars
 
     mock_svc = MagicMock()
+
     # Return different env vars based on which skill is queried
     def mock_get_envs(tenant_id, user_id, scope, name):
         if name == "skill-a":
@@ -427,3 +424,171 @@ def test_resolve_multiple_skills_env_vars(monkeypatch):
     assert result["B_KEY"] == "val-b"
     # Verify both skill types were queried
     assert mock_svc.get_decrypted_env_vars.call_count == 2
+
+
+@pytest.mark.parametrize(
+    "environment",
+    [".", "./", "../test", "dev/../test", "", "staging"],
+)
+def test_app_context_rejects_invalid_environment_values(environment: str) -> None:
+    from pydantic import ValidationError
+
+    from apps.tenant_app_service.agents.tools.bash_sandbox import AppContext
+
+    with pytest.raises(ValidationError):
+        AppContext(app_id=1, environment=environment)
+
+
+@pytest.mark.asyncio
+async def test_validate_app_context_rejects_non_dev_environment(monkeypatch, runnable_config):
+    from apps.shared.infra.sandbox.client import SandboxValidationError
+    from apps.tenant_app_service.agents.context import extract_runtime_context
+    from apps.tenant_app_service.agents.tools import bash_sandbox as bash_module
+
+    runtime = extract_runtime_context(runnable_config)
+
+    async def _ok_get_app(**_kwargs):
+        return object()
+
+    class _FakeService:
+        async def get_app_for_actor(self, **kwargs):
+            return await _ok_get_app(**kwargs)
+
+    class _FakeSessionCtx:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(bash_module, "app_db_session", lambda: _FakeSessionCtx())
+    monkeypatch.setattr(bash_module.LiveAppService, "create", lambda **_kwargs: _FakeService())
+
+    with pytest.raises(SandboxValidationError) as exc_info:
+        await bash_module._validate_app_context(runtime, app_id=1, environment="prod")
+    assert "dev" in exc_info.value.message.lower()
+
+
+@pytest.mark.asyncio
+async def test_run_bash_script_rejects_non_dev_environment_for_agents(monkeypatch, runnable_config):
+    from apps.tenant_app_service.agents.tools import bash_sandbox as bash_module
+
+    client_holder: dict = {}
+
+    def _client_factory(*args, **kwargs):
+        client = _FakeSandboxClient(
+            SandboxResult(
+                exit_code=0,
+                stdout="",
+                stderr="",
+                ok=True,
+                request_id="req",
+                status_code=200,
+                command_hash="abc",
+            )
+        )
+        client_holder["client"] = client
+        return client
+
+    monkeypatch.setattr(bash_module, "SandboxClient", _client_factory)
+
+    class _FakeService:
+        async def get_app_for_actor(self, **_kwargs):
+            return object()
+
+    class _FakeSessionCtx:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *_args):
+            return False
+
+    monkeypatch.setattr(bash_module, "app_db_session", lambda: _FakeSessionCtx())
+    monkeypatch.setattr(bash_module.LiveAppService, "create", lambda **_kwargs: _FakeService())
+
+    from apps.tenant_app_service.agents.tools.bash_sandbox import AppContext, BashSandboxContext
+
+    result = await run_bash_script.coroutine(
+        command="echo hi",
+        with_context=BashSandboxContext(app_context=AppContext(app_id=1, environment="prod")),
+        config=runnable_config,
+    )
+
+    assert result.status == ToolResultStatus.ERROR
+    assert result.error.code == "LIVE_APP_CONTEXT_VALIDATION_ERROR"
+    assert "dev" in result.error.message.lower()
+    assert "client" not in client_holder
+
+
+@pytest.mark.asyncio
+async def test_run_bash_script_dev_mount_subpath_points_at_env_dev(monkeypatch, runnable_config):
+    client_holder: dict = {}
+
+    def _client_factory(*args, **kwargs):
+        client = _FakeSandboxClient(
+            SandboxResult(
+                exit_code=0,
+                stdout="ok",
+                stderr="",
+                ok=True,
+                request_id="req",
+                status_code=200,
+                command_hash="abc",
+            )
+        )
+        client_holder["client"] = client
+        return client
+
+    monkeypatch.setattr("apps.tenant_app_service.agents.tools.bash_sandbox.SandboxClient", _client_factory)
+
+    async def _mock_validate_app_context(runtime, app_id, environment):
+        return f"tenants/tenant_{runtime.user.tenant_id}/apps/app_{app_id}/env/{environment}"
+
+    monkeypatch.setattr(
+        "apps.tenant_app_service.agents.tools.bash_sandbox._validate_app_context",
+        _mock_validate_app_context,
+    )
+
+    from apps.tenant_app_service.agents.tools.bash_sandbox import AppContext, BashSandboxContext
+
+    await run_bash_script.coroutine(
+        command="pwd",
+        with_context=BashSandboxContext(app_context=AppContext(app_id=9, environment="dev")),
+        config=runnable_config,
+    )
+
+    subpath = client_holder["client"].last_execute["app_root_subpath"]
+    assert subpath.endswith("/env/dev")
+    assert not subpath.endswith("/env")
+    assert "/env/prod" not in subpath
+
+
+def test_run_bash_script_tool_doc_and_schema_expose_runtime_constraints():
+    description = run_bash_script.description or ""
+    assert "python:3.11-slim" in description
+    assert "httpx" in description
+    assert "read-only" in description
+    assert "noexec" in description
+    assert "allowlist proxy" in description
+    assert "SANDBOX_INVALID_WORKDIR" in description
+    assert description.count("working_dir") <= 3
+
+    forbidden = (
+        "load_skill",
+        "unload_skill",
+        "read_skill_file",
+        "call_external_api",
+        "search_apis",
+        "list_user_workspace",
+        "grep_user_workspace",
+        "read_user_workspace",
+        "agent context",
+        "Loaded Skills",
+        "outside this tool",
+    )
+    lower = description.lower()
+    for token in forbidden:
+        assert token.lower() not in lower, token
+
+    schema_json = json.dumps(run_bash_script.args_schema.model_json_schema(), ensure_ascii=False)
+    assert "方案A" not in schema_json

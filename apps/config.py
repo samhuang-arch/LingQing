@@ -105,9 +105,7 @@ class EnvConfig:
     SCHEDULED_TASK_WATCHDOG_LIMIT: int = int(os.getenv("SCHEDULED_TASK_WATCHDOG_LIMIT", "100"))
 
     # Sandbox runner API base URL (injected into runner containers for platform API calls)
-    SANDBOX_RUNNER_API_BASE_URL: str = os.getenv(
-        "SANDBOX_RUNNER_API_BASE_URL", "http://localhost:8000"
-    )
+    SANDBOX_RUNNER_API_BASE_URL: str = os.getenv("SANDBOX_RUNNER_API_BASE_URL", "http://localhost:8000")
 
     # Tenant app portal origin (used for SSO callback redirects back to the portal)
     PORTAL_ORIGIN: str = os.getenv("PORTAL_ORIGIN", "http://localhost:5173")
@@ -153,7 +151,6 @@ class EnvConfig:
         "true",
         "yes",
     )
-
     # Tenant manager control-plane database (optional, fallback to TENANT_APP_DB_* when empty)
     TENANT_MANAGER_DB_HOST: str = os.getenv("TENANT_MANAGER_DB_HOST", "")
     TENANT_MANAGER_DB_PORT: int = int(os.getenv("TENANT_MANAGER_DB_PORT", "0"))
@@ -293,7 +290,6 @@ def get_file_storage():
         return _file_storage_instance
 
     from apps.shared.infra.logging import get_logger
-    from apps.shared.infra.storage.file_storage import S3FileStorage
 
     logger = get_logger(__name__)
 
@@ -309,23 +305,14 @@ def get_file_storage():
         if not EnvConfig.S3_BUCKET:
             raise ValueError("S3_BUCKET environment variable is required for S3 storage")
 
-        provider = "AWS S3" if not EnvConfig.S3_ENDPOINT_URL else f"S3-compatible ({EnvConfig.S3_ENDPOINT_URL})"
+        from apps.shared.infra.storage.file_storage import LocalFileStorage
+
         logger.debug(
-            "Using S3FileStorage: provider=%s, bucket=%s, region=%s",
-            provider,
+            "Using ObjectStore-backed FileStorage (S3); bucket=%s region=%s",
             EnvConfig.S3_BUCKET,
             EnvConfig.S3_REGION,
         )
-
-        _file_storage_instance = S3FileStorage(
-            bucket=EnvConfig.S3_BUCKET,
-            region=EnvConfig.S3_REGION,
-            prefix=EnvConfig.S3_PREFIX,
-            endpoint_url=EnvConfig.S3_ENDPOINT_URL or None,
-            access_key_id=EnvConfig.OBJECT_STORAGE_ACCESS_KEY or None,
-            secret_access_key=EnvConfig.OBJECT_STORAGE_SECRET_KEY or None,
-            use_ssl=EnvConfig.S3_USE_SSL,
-        )
+        _file_storage_instance = LocalFileStorage()
 
     else:
         raise ValueError(f"Unknown FILE_STORAGE_TYPE: {storage_type}. Supported types: local, s3")

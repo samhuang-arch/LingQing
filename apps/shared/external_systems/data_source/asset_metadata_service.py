@@ -506,6 +506,7 @@ class AssetMetadataService(TenantAwareService):
     async def sync_asset_metadata(
         self,
         asset_id: int,
+        data_source_id: int,
         db_manager: "AnalyticsDBManager",
         force: bool = False,
         *,
@@ -515,6 +516,7 @@ class AssetMetadataService(TenantAwareService):
         async with db_manager:
             return await self._sync_asset_metadata_connected(
                 asset_id=asset_id,
+                data_source_id=data_source_id,
                 db_manager=db_manager,
                 force=force,
                 include_row_count=include_row_count,
@@ -523,16 +525,17 @@ class AssetMetadataService(TenantAwareService):
     async def _sync_asset_metadata_connected(
         self,
         asset_id: int,
+        data_source_id: int,
         db_manager: "AnalyticsDBManager",
         force: bool = False,
         *,
         include_row_count: bool = True,
     ) -> dict[str, Any]:
         """Sync asset metadata using an already-connected db manager."""
-        logger.info(f"Syncing asset metadata: asset_id={asset_id}, force={force}")
+        logger.info(f"Syncing asset metadata: asset_id={asset_id}, data_source_id={data_source_id}, force={force}")
 
-        asset = await self.asset_repo.get_by_id(asset_id)
-        if not asset:
+        asset = await self.asset_repo.get_by_id_and_tenant(asset_id, self.tenant_id)
+        if not asset or asset.data_source_id != data_source_id:
             raise ValueError(f"Asset not found: asset_id={asset_id}")
 
         discovered_asset = await db_manager.discover_asset(asset.asset_name, include_row_count=include_row_count)
@@ -556,9 +559,7 @@ class AssetMetadataService(TenantAwareService):
         stats = {"previous_row_count": asset.row_count, "new_row_count": asset_domain.row_count}
 
         row_count_changed = (
-            include_row_count
-            and asset_domain.row_count is not None
-            and asset.row_count != asset_domain.row_count
+            include_row_count and asset_domain.row_count is not None and asset.row_count != asset_domain.row_count
         )
         columns_changed = asset.columns != asset_domain.columns
 
@@ -648,6 +649,7 @@ class AssetMetadataService(TenantAwareService):
                     try:
                         result = await self._sync_asset_metadata_connected(
                             asset_id=asset.id,
+                            data_source_id=data_source_id,
                             db_manager=db_manager,
                             force=False,
                             include_row_count=False,

@@ -35,24 +35,25 @@ export function WorkspaceFileRow({
   const rowIsHtml = isHtmlWorkspaceFile(fullPath)
   const publishedForRow =
     selected && publishStatus?.published && publishStatus.entry_path === fullPath
-  const showPublishCta = selected && canPublish && rowIsHtml && !publishedForRow && !publishStatusLoading
+  const showPublishCta =
+    selected && canPublish && rowIsHtml && !publishedForRow && !publishStatusLoading
   const showOpenReportCta =
     selected && canPublish && rowIsHtml && publishedForRow && publishStatus?.report_id
 
   return (
     <div
       className={`flex w-full items-center gap-1 border-l-2 transition-colors ${
-        selected ? 'border-primary bg-primary/10' : 'border-transparent hover:bg-accent/80'
+        selected ? 'border-primary bg-accent' : 'border-transparent hover:bg-accent/80'
       }`}
     >
       <button
         type="button"
-        className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left text-xs ${
-          selected ? 'hover:bg-primary/5' : ''
-        }`}
+        className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left text-xs"
         onClick={onSelect}
       >
-        <File className={`h-4 w-4 shrink-0 ${selected ? 'text-primary' : 'text-muted-foreground'}`} />
+        <File
+          className={`h-4 w-4 shrink-0 ${selected ? 'text-primary' : 'text-muted-foreground'}`}
+        />
         <span
           className={`truncate ${selected ? 'font-semibold text-foreground' : ''} ${isSearchMode ? 'font-mono text-[11px]' : ''}`}
           title={fullPath}

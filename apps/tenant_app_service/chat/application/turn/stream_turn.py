@@ -88,26 +88,18 @@ class StreamTurnUseCase:
         thread_runs = self._host._thread_runs()
         closure_rollup = rollup
         if cancelled:
-            await thread_runs.on_invoke_outcome(
-                run_id, AgentInvokeOutcome.CANCELLED, rollup=closure_rollup
-            )
+            await thread_runs.on_invoke_outcome(run_id, AgentInvokeOutcome.CANCELLED, rollup=closure_rollup)
             return
         if failed:
             run = await thread_runs.get_run(run_id)
             if run and AgentRun.from_state(run).is_cancelled:
-                await thread_runs.on_invoke_outcome(
-                    run_id, AgentInvokeOutcome.CANCELLED, rollup=closure_rollup
-                )
+                await thread_runs.on_invoke_outcome(run_id, AgentInvokeOutcome.CANCELLED, rollup=closure_rollup)
                 return
-            await thread_runs.on_invoke_outcome(
-                run_id, AgentInvokeOutcome.FAILED, rollup=closure_rollup
-            )
+            await thread_runs.on_invoke_outcome(run_id, AgentInvokeOutcome.FAILED, rollup=closure_rollup)
             return
         run = await thread_runs.get_run(run_id)
         if run and AgentRun.from_state(run).is_cancelled:
-            await thread_runs.on_invoke_outcome(
-                run_id, AgentInvokeOutcome.CANCELLED, rollup=closure_rollup
-            )
+            await thread_runs.on_invoke_outcome(run_id, AgentInvokeOutcome.CANCELLED, rollup=closure_rollup)
             return
         outcome = await classify_invoke_outcome(agent_graph, config)
         await thread_runs.on_invoke_outcome(run_id, outcome, rollup=closure_rollup)
@@ -174,11 +166,7 @@ class StreamTurnUseCase:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                if (
-                    not yielded
-                    and attempt + 1 < max_pg_retries
-                    and is_transient_postgres_connection_error(exc)
-                ):
+                if not yielded and attempt + 1 < max_pg_retries and is_transient_postgres_connection_error(exc):
                     await asyncio.sleep(0.25 * (attempt + 1))
                     continue
                 raise
@@ -217,7 +205,7 @@ class StreamTurnUseCase:
 
         tenant = await self._host.get_tenant_domain()
         agent_graph, capability_profile = await self._host._get_agent_graph(agent_id, current_user)
-        config = self._host._build_runtime_config(
+        config = await self._host._build_runtime_config(
             tenant=tenant,
             current_user=current_user,
             request=request,
@@ -313,7 +301,7 @@ class StreamTurnUseCase:
         async with turn_service_session(self._host.tenant_id) as prep:
             tenant = await prep.get_tenant_domain()
             agent_graph, capability_profile = await prep._get_agent_graph(agent_id, current_user)
-            config = prep._build_runtime_config(
+            config = await prep._build_runtime_config(
                 tenant=tenant,
                 current_user=current_user,
                 request=request,
@@ -411,7 +399,7 @@ class StreamTurnUseCase:
 
         tenant = await self._host.get_tenant_domain()
         agent_graph, capability_profile = await self._host._get_agent_graph(agent_id, current_user)
-        config = self._host._build_runtime_config(
+        config = await self._host._build_runtime_config(
             tenant=tenant,
             current_user=current_user,
             request=request,
@@ -514,9 +502,7 @@ class StreamTurnUseCase:
             error_data = user_stream_error_sse_payload(exc)
             await event_queue.put(f"data: {json.dumps(error_data)}\n\n")
         finally:
-            if run_cancelled or (
-                prepared.run_id and await self.run_is_cancelled_in_db(prepared.run_id)
-            ):
+            if run_cancelled or (prepared.run_id and await self.run_is_cancelled_in_db(prepared.run_id)):
                 cancelled_data = {
                     "type": "cancelled",
                     "session_id": session_id,

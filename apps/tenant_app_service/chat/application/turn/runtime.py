@@ -64,9 +64,7 @@ class ChatTurnRuntimeMixin:
         from apps.tenant_app_service.agents.system_agent_config import get_config_loader
 
         loader = get_config_loader()
-        assignable_skills = resolve_assignable_skills(
-            tenant_id=current_user.tenant_id, user_id=current_user.id
-        )
+        assignable_skills = resolve_assignable_skills(tenant_id=current_user.tenant_id, user_id=current_user.id)
         derived_tool_names = catalog.derived_tool_names(
             domain.profile,
             assignable_skills=assignable_skills,
@@ -93,7 +91,7 @@ class ChatTurnRuntimeMixin:
         )
         return graph, profile
 
-    def _build_runtime_config(
+    async def _build_runtime_config(
         self,
         tenant: TenantDomain,
         current_user: UserDTO,
@@ -134,7 +132,12 @@ class ChatTurnRuntimeMixin:
         thread_id = request.thread_id
         if not thread_id:
             thread_id = create_thread_id(current_user.id, self.tenant_id, agent_id)
-        user_ctx = create_agent_runtime_user_context(current_user, access_token=access_token)
+        user_ctx = await create_agent_runtime_user_context(
+            db_session or self.db,
+            tenant_id=self.tenant_id,
+            user=current_user,
+            access_token=access_token,
+        )
         tenant_config = tenant.config.to_dict() if tenant and tenant.config else {}
         tenant_ctx = create_agent_runtime_tenant_context(
             tenant_id=self.tenant_id,
@@ -161,6 +164,7 @@ class ChatTurnRuntimeMixin:
                 "db_session": pinned_db,
                 "runtime": runtime_ctx.model_dump(),
                 "thinking_effort": request.thinking_effort,
+                **({"model_profile_id": request.model_profile_id} if request.model_profile_id is not None else {}),
                 **({"run_id": run_id} if run_id else {}),
                 **({"trigger_message_id": trigger_message_id} if trigger_message_id else {}),
                 "invoke_index": invoke_index,

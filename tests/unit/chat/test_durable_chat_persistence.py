@@ -163,6 +163,7 @@ async def test_chat_stream_persists_before_session_started(chat_service, chat_re
         patch.object(
             chat_service,
             "_build_runtime_config",
+            new_callable=AsyncMock,
             return_value={"configurable": {"thread_id": chat_request.thread_id}},
         ),
         patch(
@@ -173,7 +174,7 @@ async def test_chat_stream_persists_before_session_started(chat_service, chat_re
             "apps.tenant_app_service.chat.application.turn.turn_helpers.ThreadRunService.send_human_and_create_runs",
             side_effect=track_send,
         ),
-        patch.object(chat_service, "create_thread_title_if_1st_message", AsyncMock(return_value=None)),
+        patch.object(chat_service, "maybe_auto_generate_thread_title", AsyncMock(return_value=None)),
         patch(
             "apps.tenant_app_service.chat.application.turn_flow.emit_prepared_agent_stream",
             side_effect=fake_run_agent_and_emit,
@@ -215,6 +216,7 @@ async def test_chat_stream_sse_disconnect_leaves_background_running(chat_service
         patch.object(
             chat_service,
             "_build_runtime_config",
+            new_callable=AsyncMock,
             return_value={"configurable": {"thread_id": chat_request.thread_id}},
         ),
         patch(
@@ -225,7 +227,7 @@ async def test_chat_stream_sse_disconnect_leaves_background_running(chat_service
             "apps.tenant_app_service.chat.application.turn.turn_helpers.ThreadRunService.send_human_and_create_runs",
             AsyncMock(return_value=_mock_send_human_and_runs()),
         ),
-        patch.object(chat_service, "create_thread_title_if_1st_message", AsyncMock(return_value=None)),
+        patch.object(chat_service, "maybe_auto_generate_thread_title", AsyncMock(return_value=None)),
         patch(
             "apps.tenant_app_service.chat.application.turn_flow.emit_prepared_agent_stream",
             side_effect=fake_run_agent_and_emit,
@@ -275,6 +277,7 @@ async def test_chat_stream_delivers_background_events(chat_service, chat_request
         patch.object(
             chat_service,
             "_build_runtime_config",
+            new_callable=AsyncMock,
             return_value={"configurable": {"thread_id": chat_request.thread_id}},
         ),
         patch(
@@ -285,7 +288,7 @@ async def test_chat_stream_delivers_background_events(chat_service, chat_request
             "apps.tenant_app_service.chat.application.turn.turn_helpers.ThreadRunService.send_human_and_create_runs",
             AsyncMock(return_value=_mock_send_human_and_runs()),
         ),
-        patch.object(chat_service, "create_thread_title_if_1st_message", AsyncMock(return_value=None)),
+        patch.object(chat_service, "maybe_auto_generate_thread_title", AsyncMock(return_value=None)),
         patch(
             "apps.tenant_app_service.chat.application.turn_flow.emit_prepared_agent_stream",
             side_effect=fake_run_agent_and_emit,

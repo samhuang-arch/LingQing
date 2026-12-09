@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 
+from apps.shared.common.live_app_environment import normalize_live_app_environment
+
 
 def _resolve_under_data_root(data_root: str, *parts: str) -> str:
     root_abs = os.path.abspath(data_root)
@@ -11,6 +13,26 @@ def _resolve_under_data_root(data_root: str, *parts: str) -> str:
     if resolved != root_abs and not resolved.startswith(f"{root_abs}{os.sep}"):
         raise ValueError("Invalid path resolution.")
     return resolved
+
+
+def get_tenant_root_dir(data_root: str, tenant_id: int) -> str:
+    """Tenant data root: {data_root}/tenants/tenant_{id}/."""
+    return _resolve_under_data_root(data_root, "tenants", f"tenant_{tenant_id}")
+
+
+def get_tenant_documents_dir(data_root: str, tenant_id: int) -> str:
+    """Tenant documents scope: {data_root}/tenants/tenant_{id}/documents/."""
+    return _resolve_under_data_root(data_root, "tenants", f"tenant_{tenant_id}", "documents")
+
+
+def get_tenant_media_dir(data_root: str, tenant_id: int) -> str:
+    """Tenant media scope: {data_root}/tenants/tenant_{id}/media/."""
+    return _resolve_under_data_root(data_root, "tenants", f"tenant_{tenant_id}", "media")
+
+
+def get_tenant_workspace_scope_dir(data_root: str, tenant_id: int) -> str:
+    """All user workspaces: {data_root}/tenants/tenant_{id}/workspace/."""
+    return _resolve_under_data_root(data_root, "tenants", f"tenant_{tenant_id}", "workspace")
 
 
 def get_tenant_bash_workspace_dir(data_root: str, tenant_id: int, user_id: int) -> str:
@@ -49,3 +71,9 @@ def get_personal_skills_dir(data_root: str, tenant_id: int, user_id: int) -> str
         f"user_{user_id}",
         "skills",
     )
+
+
+def live_app_env_mount_subpath(tenant_id: int, app_id: int, environment: str) -> str:
+    """Relative subpath under workspace data root for one live app environment checkout."""
+    normalized = normalize_live_app_environment(environment)
+    return f"tenants/tenant_{tenant_id}/apps/app_{app_id}/env/{normalized}"

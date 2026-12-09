@@ -26,14 +26,29 @@ export function isHtmlWorkspaceFile(path: string): boolean {
   return /\.html?$/i.test(path)
 }
 
-const PREVIEWABLE_SUFFIX =
-  /\.(html?|css|js|mjs|md|json|svg|png|jpe?g|gif|webp|ico|mp4|webm|txt)$/i
+const PREVIEWABLE_SUFFIX = /\.(html?|css|js|mjs|md|json|svg|png|jpe?g|gif|webp|ico|mp4|webm|txt)$/i
 
 export function canPreviewWorkspaceFile(path: string): boolean {
   return PREVIEWABLE_SUFFIX.test(path)
 }
 
+const TEXT_PREVIEW_SUFFIX = /\.(css|js|mjs|md|json|txt)$/i
+
+/** Plain-text workspace files use a scrollable in-app preview instead of an iframe. */
+export function isTextWorkspacePreviewFile(path: string): boolean {
+  return TEXT_PREVIEW_SUFFIX.test(path)
+}
+
+export function isJsonWorkspacePreviewFile(path: string): boolean {
+  return /\.json$/i.test(path)
+}
+
 export function defaultWorkspaceReportTitle(entryPath: string): string {
   const base = entryPath.split('/').pop() ?? 'Report'
-  return base.replace(/\.html$/i, '').replace(/[-_]/g, ' ').trim() || 'Report'
+  return (
+    base
+      .replace(/\.html$/i, '')
+      .replace(/[-_]/g, ' ')
+      .trim() || 'Report'
+  )
 }

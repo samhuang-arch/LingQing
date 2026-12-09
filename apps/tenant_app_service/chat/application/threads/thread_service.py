@@ -336,9 +336,7 @@ class ThreadService(ChatServiceBase):
                 human = await main_repo.get_by_message_id(thread.id, run.trigger_message_id)
                 if human:
                     api_messages.append(
-                        main_timeline_row_to_api_message(
-                            human, thread_id=thread.id, default_agent_id=agent_id
-                        )
+                        main_timeline_row_to_api_message(human, thread_id=thread.id, default_agent_id=agent_id)
                     )
 
             run_rows = await run_msg_repo.list_for_run(run.id)
@@ -414,9 +412,16 @@ class ThreadService(ChatServiceBase):
 
         return None
 
-    async def agent_thinking_effort_control(self, agent_id: int, actor: ActorContext) -> dict[str, object]:
-        """Workbench thinking control from the agent model profile DB snapshot."""
+    async def agent_thinking_effort_control(
+        self,
+        agent_id: int,
+        actor: ActorContext,
+        *,
+        model_profile_id: int | None = None,
+    ) -> dict[str, object]:
+        """Workbench model + thinking controls (optional per-turn model profile override)."""
         from apps.shared.infra.llm.thinking import list_thinking_effort_options, model_supports_thinking
+        from apps.shared.llm_providers.domain import ModelProfileCategory
         from apps.shared.llm_providers.reasoning_options import default_thinking_effort_from_reasoning_config
         from apps.shared.llm_providers.service import LLMProviderConfigService
         from apps.tenant_app_service.agent_catalog.adapters import resolve_assignable_skills
@@ -430,9 +435,15 @@ class ThreadService(ChatServiceBase):
             assignable_skills=assignable_skills,
         )
         llm = LLMProviderConfigService(self.tenant_id, self.db)
-        resolved = await llm.resolve_for_agent(agent.config.model_profile_id, mini=False)
+        agent_model_profile_id = agent.config.model_profile_id
+        effective_profile_id = model_profile_id if model_profile_id is not None else agent_model_profile_id
+        if model_profile_id is not None:
+            await llm.validate_agent_model_profile(model_profile_id)
+        resolved = await llm.resolve_for_agent(effective_profile_id, mini=False)
         options = list_thinking_effort_options(resolved)
         enabled = model_supports_thinking(resolved)
+        profile_rows = await llm.list_profiles(category=ModelProfileCategory.LLM)
+        model_options = [{"profile_id": row.id, "name": row.name, "model_id": row.model_id} for row in profile_rows]
         return {
             "enabled": enabled,
             "options": options,
@@ -441,4 +452,7 @@ class ThreadService(ChatServiceBase):
             else "",
             "model_id": resolved.model_id,
             "profile_name": resolved.profile_name,
+            "agent_model_profile_id": agent_model_profile_id,
+            "effective_model_profile_id": resolved.profile_id,
+            "model_options": model_options,
         }
