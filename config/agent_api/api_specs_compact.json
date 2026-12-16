@@ -1,6 +1,6 @@
 {
   "version": "v1",
-  "generated_at": "2026-12-10T07:24:35.587912+00:00",
+  "generated_at": "2026-12-16T00:42:06.170817+00:00",
   "components": {
     "schemas": {
       "AclShareCandidateResponse": {
@@ -700,6 +700,11 @@
             "type": "string",
             "title": "Base Url"
           },
+          "allow_internal_traffic": {
+            "type": "boolean",
+            "title": "Allow Internal Traffic",
+            "default": false
+          },
           "credential_mode": {
             "type": "string",
             "enum": [
@@ -962,6 +967,11 @@
             "type": "string",
             "title": "Base Url"
           },
+          "allow_internal_traffic": {
+            "type": "boolean",
+            "title": "Allow Internal Traffic",
+            "default": false
+          },
           "auth_type": {
             "type": "string",
             "enum": [
@@ -1170,6 +1180,17 @@
               }
             ],
             "title": "Base Url"
+          },
+          "allow_internal_traffic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Internal Traffic"
           },
           "credential_mode": {
             "anyOf": [
@@ -13791,7 +13812,7 @@
       "method": "GET",
       "path": "/reports/{report_id}/workspace/{asset_path}",
       "summary": "Get Report Workspace Asset",
-      "description": "Serve a file for a workspace-backed report (paths relative to published base_path).",
+      "description": "Serve a workspace file allowed for a published workspace-backed report.",
       "request": {
         "path_params": [
           {
